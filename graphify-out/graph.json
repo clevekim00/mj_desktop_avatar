@@ -1,0 +1,715 @@
+{
+  "directed": false,
+  "multigraph": false,
+  "graph": {
+    "hyperedges": [
+      {
+        "id": "portable_avatar_architecture",
+        "label": "Portable Avatar Architecture",
+        "nodes": [
+          "blueprint_desktop_avatar_toy_platform_shell",
+          "blueprint_desktop_avatar_toy_avatar_core",
+          "blueprint_desktop_avatar_toy_swift_appkit_cpp20_skia",
+          "blueprint_desktop_avatar_toy_portability_boundary"
+        ],
+        "relation": "form",
+        "confidence": "EXTRACTED",
+        "confidence_score": 1.0,
+        "source_file": "/Users/youngwhankim/Project/mj_desktop_avatar/blueprint-desktop-avatar-toy.md"
+      },
+      {
+        "id": "character_behavior_system",
+        "label": "Character Behavior and Expression System",
+        "nodes": [
+          "blueprint_desktop_avatar_toy_character_dsl",
+          "blueprint_desktop_avatar_toy_behavior_graph",
+          "blueprint_desktop_avatar_toy_emotion_state",
+          "blueprint_desktop_avatar_toy_personality_profile",
+          "blueprint_desktop_avatar_toy_expression_map",
+          "blueprint_desktop_avatar_toy_shared_emotion_contract"
+        ],
+        "relation": "form",
+        "confidence": "EXTRACTED",
+        "confidence_score": 1.0,
+        "source_file": "/Users/youngwhankim/Project/mj_desktop_avatar/blueprint-desktop-avatar-toy.md"
+      },
+      {
+        "id": "v2_monetization_system",
+        "label": "v2 Monetization and Entitlement System",
+        "nodes": [
+          "blueprint_desktop_avatar_toy_character_catalog",
+          "blueprint_desktop_avatar_toy_access_policy",
+          "blueprint_desktop_avatar_toy_reward_entitlement",
+          "blueprint_desktop_avatar_toy_monetization_decision_gate",
+          "blueprint_desktop_avatar_toy_storekit_fallback"
+        ],
+        "relation": "form",
+        "confidence": "EXTRACTED",
+        "confidence_score": 1.0,
+        "source_file": "/Users/youngwhankim/Project/mj_desktop_avatar/blueprint-desktop-avatar-toy.md"
+      }
+    ]
+  },
+  "nodes": [
+    {
+      "label": "Desktop Avatar Toy Codex Automation Blueprint",
+      "file_type": "document",
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Document",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "id": "blueprint_desktop_avatar_toy_blueprint",
+      "community": 3,
+      "norm_label": "desktop avatar toy codex automation blueprint"
+    },
+    {
+      "label": "Desktop Toy",
+      "file_type": "concept",
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Terms",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "id": "blueprint_desktop_avatar_toy_desktop_toy",
+      "community": 5,
+      "norm_label": "desktop toy"
+    },
+    {
+      "label": "Platform Shell",
+      "file_type": "concept",
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Terms; Product Architecture",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "id": "blueprint_desktop_avatar_toy_platform_shell",
+      "community": 1,
+      "norm_label": "platform shell"
+    },
+    {
+      "label": "Avatar Core",
+      "file_type": "concept",
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Terms; Product Architecture",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "id": "blueprint_desktop_avatar_toy_avatar_core",
+      "community": 1,
+      "norm_label": "avatar core"
+    },
+    {
+      "label": "Character DSL",
+      "file_type": "concept",
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Terms; Product Architecture",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "id": "blueprint_desktop_avatar_toy_character_dsl",
+      "community": 4,
+      "norm_label": "character dsl"
+    },
+    {
+      "label": "Behavior Graph",
+      "file_type": "concept",
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Terms; Product Architecture",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "id": "blueprint_desktop_avatar_toy_behavior_graph",
+      "community": 2,
+      "norm_label": "behavior graph"
+    },
+    {
+      "label": "Emotion State",
+      "file_type": "concept",
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Terms; Emotion Model",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "id": "blueprint_desktop_avatar_toy_emotion_state",
+      "community": 2,
+      "norm_label": "emotion state"
+    },
+    {
+      "label": "Personality Profile",
+      "file_type": "concept",
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Terms; Personality Model",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "id": "blueprint_desktop_avatar_toy_personality_profile",
+      "community": 2,
+      "norm_label": "personality profile"
+    },
+    {
+      "label": "Expression Map",
+      "file_type": "concept",
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Terms; Expression Model",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "id": "blueprint_desktop_avatar_toy_expression_map",
+      "community": 2,
+      "norm_label": "expression map"
+    },
+    {
+      "label": "Reward Entitlement",
+      "file_type": "concept",
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Terms; Monetization Model",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "id": "blueprint_desktop_avatar_toy_reward_entitlement",
+      "community": 0,
+      "norm_label": "reward entitlement"
+    },
+    {
+      "label": "Swift/AppKit + C++20/Skia Architecture",
+      "file_type": "rationale",
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Constraints; Product Architecture",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "id": "blueprint_desktop_avatar_toy_swift_appkit_cpp20_skia",
+      "community": 1,
+      "norm_label": "swift/appkit + c++20/skia architecture"
+    },
+    {
+      "label": "Portable Core Boundary",
+      "file_type": "rationale",
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Primary Goal; Constraints; Step 03",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "id": "blueprint_desktop_avatar_toy_portability_boundary",
+      "community": 1,
+      "norm_label": "portable core boundary"
+    },
+    {
+      "label": "Code-Based Vector Character Rendering",
+      "file_type": "rationale",
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Success Definition; Constraints; Render Model",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "id": "blueprint_desktop_avatar_toy_code_based_rendering",
+      "community": 4,
+      "norm_label": "code-based vector character rendering"
+    },
+    {
+      "label": "Shared Emotion Contract",
+      "file_type": "concept",
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Shared Emotion Contract",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "id": "blueprint_desktop_avatar_toy_shared_emotion_contract",
+      "community": 2,
+      "norm_label": "shared emotion contract"
+    },
+    {
+      "label": "Deterministic Fixed-Step Simulation",
+      "file_type": "rationale",
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Animation Model; Shared Emotion Contract",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "id": "blueprint_desktop_avatar_toy_deterministic_simulation",
+      "community": 2,
+      "norm_label": "deterministic fixed-step simulation"
+    },
+    {
+      "label": "Click-Through Window Model",
+      "file_type": "concept",
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Constraints; Window Model",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "id": "blueprint_desktop_avatar_toy_click_through_window",
+      "community": 1,
+      "norm_label": "click-through window model"
+    },
+    {
+      "label": "Adaptive Power Model",
+      "file_type": "concept",
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Power Model",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "id": "blueprint_desktop_avatar_toy_power_model",
+      "community": 1,
+      "norm_label": "adaptive power model"
+    },
+    {
+      "label": "Platform-Neutral Persistence Model",
+      "file_type": "concept",
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Persistence Model",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "id": "blueprint_desktop_avatar_toy_persistence_model",
+      "community": 1,
+      "norm_label": "platform-neutral persistence model"
+    },
+    {
+      "label": "Character Catalog",
+      "file_type": "concept",
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Inputs; Character Monetization Configuration",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "id": "blueprint_desktop_avatar_toy_character_catalog",
+      "community": 0,
+      "norm_label": "character catalog"
+    },
+    {
+      "label": "Character Access Policy",
+      "file_type": "concept",
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Monetization Model; Character Monetization Configuration",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "id": "blueprint_desktop_avatar_toy_access_policy",
+      "community": 0,
+      "norm_label": "character access policy"
+    },
+    {
+      "label": "Monetization Decision Gate",
+      "file_type": "rationale",
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Monetization Decision Gate",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "id": "blueprint_desktop_avatar_toy_monetization_decision_gate",
+      "community": 0,
+      "norm_label": "monetization decision gate"
+    },
+    {
+      "label": "StoreKit 2 Permanent-Unlock Fallback",
+      "file_type": "rationale",
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Constraints; Monetization Decision Gate",
+      "source_url": "https://developer.apple.com/documentation/storekit/choosing-a-storekit-api-for-in-app-purchases",
+      "captured_at": null,
+      "author": "Apple",
+      "contributor": null,
+      "id": "blueprint_desktop_avatar_toy_storekit_fallback",
+      "community": 0,
+      "norm_label": "storekit 2 permanent-unlock fallback"
+    },
+    {
+      "label": "Google Mobile Ads iOS Quick Start",
+      "file_type": "document",
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Monetization Decision Gate",
+      "source_url": "https://developers.google.com/admob/ios/quick-start",
+      "captured_at": null,
+      "author": "Google",
+      "contributor": null,
+      "id": "blueprint_desktop_avatar_toy_google_mobile_ads_ios",
+      "community": 0,
+      "norm_label": "google mobile ads ios quick start"
+    },
+    {
+      "label": "Apple In-App Purchase Documentation",
+      "file_type": "document",
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Monetization Decision Gate",
+      "source_url": "https://developer.apple.com/documentation/storekit/in-app-purchase",
+      "captured_at": null,
+      "author": "Apple",
+      "contributor": null,
+      "id": "blueprint_desktop_avatar_toy_apple_in_app_purchase",
+      "community": 0,
+      "norm_label": "apple in-app purchase documentation"
+    },
+    {
+      "label": "Six-Step Delivery Workflow",
+      "file_type": "concept",
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Workflow Definition",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "id": "blueprint_desktop_avatar_toy_six_step_workflow",
+      "community": 3,
+      "norm_label": "six-step delivery workflow"
+    },
+    {
+      "label": "Integration and Quality Gate",
+      "file_type": "concept",
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Step 05",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "id": "blueprint_desktop_avatar_toy_validation_quality_gate",
+      "community": 3,
+      "norm_label": "integration and quality gate"
+    },
+    {
+      "label": "Skill Creation via skill-creator",
+      "file_type": "rationale",
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Skill Creation Rules",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "id": "blueprint_desktop_avatar_toy_skill_creator_rule",
+      "community": 3,
+      "norm_label": "skill creation via skill-creator"
+    }
+  ],
+  "links": [
+    {
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Workflow Definition",
+      "weight": 1.0,
+      "source": "blueprint_desktop_avatar_toy_blueprint",
+      "target": "blueprint_desktop_avatar_toy_six_step_workflow"
+    },
+    {
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Window Model",
+      "weight": 1.0,
+      "source": "blueprint_desktop_avatar_toy_click_through_window",
+      "target": "blueprint_desktop_avatar_toy_platform_shell"
+    },
+    {
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Persistence Model",
+      "weight": 1.0,
+      "source": "blueprint_desktop_avatar_toy_persistence_model",
+      "target": "blueprint_desktop_avatar_toy_platform_shell"
+    },
+    {
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Primary Goal; Step 03",
+      "weight": 1.0,
+      "source": "blueprint_desktop_avatar_toy_portability_boundary",
+      "target": "blueprint_desktop_avatar_toy_platform_shell"
+    },
+    {
+      "relation": "conceptually_related_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.95,
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Power Model",
+      "weight": 1.0,
+      "source": "blueprint_desktop_avatar_toy_power_model",
+      "target": "blueprint_desktop_avatar_toy_platform_shell"
+    },
+    {
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Constraints; Product Architecture",
+      "weight": 1.0,
+      "source": "blueprint_desktop_avatar_toy_swift_appkit_cpp20_skia",
+      "target": "blueprint_desktop_avatar_toy_platform_shell"
+    },
+    {
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Product Architecture",
+      "weight": 1.0,
+      "source": "blueprint_desktop_avatar_toy_avatar_core",
+      "target": "blueprint_desktop_avatar_toy_behavior_graph"
+    },
+    {
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Product Architecture",
+      "weight": 1.0,
+      "source": "blueprint_desktop_avatar_toy_avatar_core",
+      "target": "blueprint_desktop_avatar_toy_character_dsl"
+    },
+    {
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Product Architecture",
+      "weight": 1.0,
+      "source": "blueprint_desktop_avatar_toy_avatar_core",
+      "target": "blueprint_desktop_avatar_toy_reward_entitlement"
+    },
+    {
+      "relation": "shares_data_with",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Persistence Model",
+      "weight": 1.0,
+      "source": "blueprint_desktop_avatar_toy_persistence_model",
+      "target": "blueprint_desktop_avatar_toy_avatar_core"
+    },
+    {
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Constraints; Step 03",
+      "weight": 1.0,
+      "source": "blueprint_desktop_avatar_toy_portability_boundary",
+      "target": "blueprint_desktop_avatar_toy_avatar_core"
+    },
+    {
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Constraints; Product Architecture",
+      "weight": 1.0,
+      "source": "blueprint_desktop_avatar_toy_swift_appkit_cpp20_skia",
+      "target": "blueprint_desktop_avatar_toy_avatar_core"
+    },
+    {
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Constraints; Render Model",
+      "weight": 1.0,
+      "source": "blueprint_desktop_avatar_toy_code_based_rendering",
+      "target": "blueprint_desktop_avatar_toy_character_dsl"
+    },
+    {
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Terms; Animation Model",
+      "weight": 1.0,
+      "source": "blueprint_desktop_avatar_toy_behavior_graph",
+      "target": "blueprint_desktop_avatar_toy_emotion_state"
+    },
+    {
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Animation Model; Shared Emotion Contract",
+      "weight": 1.0,
+      "source": "blueprint_desktop_avatar_toy_deterministic_simulation",
+      "target": "blueprint_desktop_avatar_toy_behavior_graph"
+    },
+    {
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Expression Model",
+      "weight": 1.0,
+      "source": "blueprint_desktop_avatar_toy_expression_map",
+      "target": "blueprint_desktop_avatar_toy_emotion_state"
+    },
+    {
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Personality Model",
+      "weight": 1.0,
+      "source": "blueprint_desktop_avatar_toy_personality_profile",
+      "target": "blueprint_desktop_avatar_toy_emotion_state"
+    },
+    {
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Shared Emotion Contract",
+      "weight": 1.0,
+      "source": "blueprint_desktop_avatar_toy_shared_emotion_contract",
+      "target": "blueprint_desktop_avatar_toy_emotion_state"
+    },
+    {
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Monetization Model",
+      "weight": 1.0,
+      "source": "blueprint_desktop_avatar_toy_access_policy",
+      "target": "blueprint_desktop_avatar_toy_reward_entitlement"
+    },
+    {
+      "relation": "semantically_similar_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.75,
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Monetization Decision Gate",
+      "weight": 1.0,
+      "source": "blueprint_desktop_avatar_toy_storekit_fallback",
+      "target": "blueprint_desktop_avatar_toy_reward_entitlement"
+    },
+    {
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Character Monetization Configuration",
+      "weight": 1.0,
+      "source": "blueprint_desktop_avatar_toy_character_catalog",
+      "target": "blueprint_desktop_avatar_toy_access_policy"
+    },
+    {
+      "relation": "cites",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Monetization Decision Gate",
+      "weight": 1.0,
+      "source": "blueprint_desktop_avatar_toy_monetization_decision_gate",
+      "target": "blueprint_desktop_avatar_toy_google_mobile_ads_ios"
+    },
+    {
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Monetization Decision Gate",
+      "weight": 1.0,
+      "source": "blueprint_desktop_avatar_toy_monetization_decision_gate",
+      "target": "blueprint_desktop_avatar_toy_storekit_fallback"
+    },
+    {
+      "relation": "cites",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Monetization Decision Gate",
+      "weight": 1.0,
+      "source": "blueprint_desktop_avatar_toy_storekit_fallback",
+      "target": "blueprint_desktop_avatar_toy_apple_in_app_purchase"
+    },
+    {
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Step 05",
+      "weight": 1.0,
+      "source": "blueprint_desktop_avatar_toy_six_step_workflow",
+      "target": "blueprint_desktop_avatar_toy_validation_quality_gate"
+    },
+    {
+      "relation": "rationale_for",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "blueprint-desktop-avatar-toy.md",
+      "source_location": "Skill Creation Rules",
+      "weight": 1.0,
+      "source": "blueprint_desktop_avatar_toy_skill_creator_rule",
+      "target": "blueprint_desktop_avatar_toy_six_step_workflow"
+    }
+  ],
+  "hyperedges": [
+    {
+      "id": "portable_avatar_architecture",
+      "label": "Portable Avatar Architecture",
+      "nodes": [
+        "blueprint_desktop_avatar_toy_platform_shell",
+        "blueprint_desktop_avatar_toy_avatar_core",
+        "blueprint_desktop_avatar_toy_swift_appkit_cpp20_skia",
+        "blueprint_desktop_avatar_toy_portability_boundary"
+      ],
+      "relation": "form",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/youngwhankim/Project/mj_desktop_avatar/blueprint-desktop-avatar-toy.md"
+    },
+    {
+      "id": "character_behavior_system",
+      "label": "Character Behavior and Expression System",
+      "nodes": [
+        "blueprint_desktop_avatar_toy_character_dsl",
+        "blueprint_desktop_avatar_toy_behavior_graph",
+        "blueprint_desktop_avatar_toy_emotion_state",
+        "blueprint_desktop_avatar_toy_personality_profile",
+        "blueprint_desktop_avatar_toy_expression_map",
+        "blueprint_desktop_avatar_toy_shared_emotion_contract"
+      ],
+      "relation": "form",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/youngwhankim/Project/mj_desktop_avatar/blueprint-desktop-avatar-toy.md"
+    },
+    {
+      "id": "v2_monetization_system",
+      "label": "v2 Monetization and Entitlement System",
+      "nodes": [
+        "blueprint_desktop_avatar_toy_character_catalog",
+        "blueprint_desktop_avatar_toy_access_policy",
+        "blueprint_desktop_avatar_toy_reward_entitlement",
+        "blueprint_desktop_avatar_toy_monetization_decision_gate",
+        "blueprint_desktop_avatar_toy_storekit_fallback"
+      ],
+      "relation": "form",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "/Users/youngwhankim/Project/mj_desktop_avatar/blueprint-desktop-avatar-toy.md"
+    }
+  ]
+}

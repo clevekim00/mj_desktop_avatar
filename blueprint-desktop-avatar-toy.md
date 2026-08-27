@@ -1,0 +1,510 @@
+# Desktop Avatar Toy Codex Automation Blueprint
+> Created: 2026-08-27
+> Purpose: Codex implementation blueprint
+
+## 0. Goals and Deliverables
+
+### Primary Goal
+macOS 데스크톱 위에 항상 떠 있으면서 사용자의 작업을 방해하지 않고, 코드로 그린 고품질 2D 소녀 캐릭터가 자연스럽고 귀여운 행동을 보여주는 데스크톱 토이의 v1을 설계·구현한다. 동시에 Windows/Linux 확장을 위해 플랫폼 창 제어와 캐릭터 렌더링·행동 엔진을 분리한다.
+
+### Success Definition
+- 앱 실행 후 2초 이내에 투명 배경의 캐릭터가 나타나고 드래그 이동, 클릭 반응, 유휴 행동, 잠들기/깨기, 화면 가장자리 반응을 안정적으로 수행한다.
+- 단일 캐릭터가 최소 8개 행동과 자연스러운 상태 전이를 제공하며, 60 FPS 목표(저전력 모드 30 FPS)에서 캐릭터 자체 CPU 평균 5% 이하, 메모리 150 MB 이하를 목표로 한다.
+- 캐릭터는 PNG 스프라이트나 Live2D 원본 없이 벡터 경로, 도형, 그라디언트, 셰이더 및 파라미터 데이터로 렌더링된다.
+- 모든 캐릭터가 동일한 필수 감정 상태 집합을 구현하고, 캐릭터별 성격·표현·전용 감정으로 서로 다른 행동을 보여준다.
+- 앱 종료·재실행 후 위치, 음량, 항상 위 표시, 자동 시작 설정이 복원된다.
+- 플랫폼 종속 AppKit 코드가 렌더링·행동 코어에 역으로 침투하지 않고, 이후 Windows/Linux 셸이 같은 C++ 코어와 캐릭터 정의를 사용할 수 있다.
+- v2의 시스템 리소스 반응, 복수 캐릭터, 광고 보상형 24시간 해금을 위한 인터페이스와 데이터 모델은 마련하되 v1 사용자 흐름에는 노출하지 않는다.
+
+### Out of Scope
+- v1의 CPU/메모리 사용량 감지 및 부하 반응 애니메이션
+- v1의 캐릭터 추가·선택 UI와 실제 보상형 광고 송출
+- 음성 대화, 생성형 AI, 카메라/마이크 사용, 클라우드 계정
+- Live2D, Spine, 대형 PNG 시퀀스 등 별도 캐릭터 에셋 런타임
+- v1에서 Windows/Linux 실행 파일 출시
+- 물리적으로 정확한 전신 시뮬레이션과 복잡한 게임 기능
+
+## 1. Working Context
+
+### Background
+사용자는 macOS 데스크톱에 띄워 두는 귀여운 2D 아바타를 원한다. 초기 아이디어에는 소녀, 아기 고양이, 강아지, 리트리버 선택과 시스템 부하 반응, 광고 기반 해금이 포함됐으나, 제품 완성도를 위해 v1은 하나의 디테일한 소녀 캐릭터와 재미있는 애니메이션에 집중한다. 캐릭터 수가 하나인 v1에서는 잠금 캐릭터가 없으므로 실제 광고를 넣지 않는 것이 UX와 수익성 검증 모두에 합리적이다.
+
+### Objective
+Codex가 재현 가능한 단계로 제품 사양, 캐릭터 시각 명세, C++ 코어, macOS 셸, 검증과 배포 준비를 수행하도록 구현 경계와 검증 기준을 정의한다.
+
+### Scope
+- Included: macOS 13+, 메뉴바 앱, 투명 무테 창, 코드 기반 단일 소녀 캐릭터, 상태 머신, 포인터 상호작용, 설정 저장, 성능/시각 회귀 테스트, v2 확장 인터페이스
+- Excluded: v1 실광고, 다중 캐릭터, 시스템 모니터링, Windows/Linux 패키징, 서버
+
+### Inputs
+| Item | Format | Source | Notes |
+|---|---|---|---|
+| 제품 요구사항 | md | user | 본 설계서와 후속 승인 사항 |
+| 캐릭터 아트 디렉션 | md/json | user + design review | 색상, 비율, 표정, 의상, 금지 요소 |
+| 캐릭터 드로잉 정의 | C++/json | repository | 벡터 경로와 파라미터, 래스터 캐릭터 에셋 금지 |
+| 공통 감정 스키마 | json schema | repository | 모든 캐릭터가 구현해야 하는 감정 ID와 의미 |
+| 행동 카탈로그 | json | repository | 감정별 행동, 지속 시간, 전이, 가중치, 재생 조건 |
+| 캐릭터 성격 프로필 | json | repository | 성향, 감정 민감도, 표현 매핑, 전용 감정 |
+| 캐릭터 카탈로그 | yaml/json | repository | 캐릭터 등록, 공개 상태, 무료/광고/구매 접근 정책 |
+| 광고 환경 설정 | xcconfig/json/env | developer configuration | 개발·스테이징·운영별 공급자와 광고 단위 ID; 비밀값은 저장소 제외 |
+| 플랫폼 이벤트 | native API | macOS | 마우스, 화면, 절전/깨우기, 앱 생명주기 |
+| 사용자 설정 | json/preferences | local system | 위치, 음량, FPS, 자동 시작 |
+
+### Outputs
+| Item | Format | Destination | Notes |
+|---|---|---|---|
+| 제품/기술 사양 | md | `docs/` | 승인 가능한 v1 기준 |
+| 캐릭터 스타일 명세 | md/json | `docs/`, `avatar-core/characters/` | 코드 드로잉의 단일 기준 |
+| 공유 코어 | C++20 library | `avatar-core/` | 상태·타임라인·렌더 명령 |
+| macOS 앱 | Swift/AppKit bundle | `platforms/macos/` | v1 배포 대상 |
+| 테스트 결과 | json/md/png | `output/` | 성능, 상태, 스냅샷 결과 |
+| 패키지 | dmg/pkg/app | `dist/` | 서명·공증 대상 |
+
+### Constraints
+- 권장 구조는 **Swift/AppKit + C++20/Skia**다. AppKit은 투명 무테 `NSPanel`, 메뉴바, 다중 모니터와 macOS 생명주기를 담당하고, C++ 코어는 Skia 기반 렌더링과 행동 상태를 담당한다.
+- SwiftUI는 설정 창처럼 표준 UI에만 사용하며 데스크톱 캐릭터 창의 핵심 제어는 AppKit으로 구현한다.
+- C++ 코어는 Cocoa 타입을 포함하지 않는다. Swift와의 경계는 좁은 C ABI 또는 Objective-C++ 어댑터로 유지한다.
+- 코드 기반 고디테일은 “모든 점을 소스에 하드코딩”하는 뜻이 아니라, 저장소 내 벡터 경로/파라미터와 절차적 드로잉 명령으로 재현 가능해야 한다. 외부 바이너리 캐릭터 원화는 사용하지 않는다.
+- v1 최소 지원은 macOS 13으로 가정한다. Intel과 Apple Silicon universal binary 여부는 첫 배포 전 결정하되 코어는 양쪽 빌드를 막지 않아야 한다.
+- 클릭 통과 모드와 상호작용 모드를 명확히 구분해 다른 앱 사용을 방해하지 않는다. 앱은 Accessibility 권한 없이 기본 기능을 수행해야 한다.
+- 네트워크, 광고 ID, 추적 권한은 v1에 넣지 않는다. v2 광고 모듈은 선택적 어댑터로 격리한다.
+- Google의 공식 Mobile Ads 시작 문서는 iOS SDK와 iOS 최소 버전을 명시하며 macOS 네이티브 지원을 제시하지 않는다. 따라서 macOS용 AdMob 보상형 광고를 전제로 제품을 설계하지 않는다.
+- Apple StoreKit 2는 macOS 12+에서 Swift 기반 인앱 구매와 서명된 거래를 지원한다. 실제 보상형 광고 공급자가 확정되지 않으면 v2의 안정적 대안은 StoreKit 비소모성 캐릭터 영구 해금이다.
+- 광고 1회 시청 시 잠금 캐릭터 24시간 사용을 v2 기본 정책으로 정의한다. 보상 완료 콜백을 받은 시점부터 서버 기준 만료를 기록하며, 공급자·정책 검토가 끝나기 전에는 출시하지 않는다.
+- 캐릭터의 수익화 방식은 소스 코드 분기가 아니라 검증 가능한 카탈로그의 `accessPolicy`로 설정한다. 개발 빌드는 반드시 공급자의 공식 테스트 광고 단위만 사용하며 운영 광고 단위 사용을 차단한다.
+- 광고 API 키·서버 검증 비밀값은 캐릭터 정의나 Git에 저장하지 않는다. 빌드 시 환경별 설정 또는 CI 비밀 저장소에서 주입한다.
+- 개인 데이터는 수집하지 않고 설정과 v1 상태는 로컬에 저장한다. 크래시 분석을 도입할 경우 명시적 개인정보 고지와 옵트아웃을 제공한다.
+- 가정: 첫 캐릭터는 SD 비율의 성인 소녀이며 아동으로 오인될 성적 표현, 선정적 의상, 과도한 신체 강조를 금지한다.
+
+### Terms
+| Term | Definition |
+|---|---|
+| Desktop Toy | 데스크톱 위에서 자율 행동하고 가볍게 상호작용하는 비생산성 동반 앱 |
+| Platform Shell | 창, 메뉴, 입력, OS 생명주기를 담당하는 OS별 얇은 계층 |
+| Avatar Core | OS와 독립적인 C++ 행동·타임라인·렌더링 코어 |
+| Character DSL | 벡터 파츠, 계층, 앵커, 재질, 변형을 정의하는 데이터 스키마 |
+| Behavior Graph | 상태와 이벤트 기반 전이 및 가중치가 있는 행동 그래프 |
+| Emotion State | 모든 캐릭터가 공유하는 감정의 의미 상태. 렌더 포즈나 애니메이션 클립과 분리됨 |
+| Personality Profile | 감정 전이 빈도와 행동 선택에 영향을 주는 캐릭터별 성향 값 |
+| Expression Map | 공통 감정을 캐릭터 고유의 얼굴·자세·효과·행동 후보로 변환하는 매핑 |
+| Reward Entitlement | 광고 보상 완료 후 만료 시각까지 부여되는 캐릭터 사용 권리 |
+
+## 2. Workflow Definition
+
+### End-to-End Flow
+`[요구사항] -> [Step 01 제품 사양 고정] -> [Step 02 캐릭터/모션 설계] -> [Step 03 코어 계약 설계] -> [Step 04 macOS 셸 구현] -> [Step 05 통합 및 품질 검증] -> [Step 06 출시와 v2 준비] -> [검증된 v1 패키지]`
+
+v2 분기: `[캐릭터 카탈로그] -> [광고 공급자 macOS 지원·정책 검증] -> 지원됨: [24시간 Reward Entitlement] / 지원 안 됨: [StoreKit 영구 해금]`.
+
+### LLM vs Code Boundary
+| LLM handles | Code handles |
+|---|---|
+| 요구사항 누락 탐지, 캐릭터 성격/행동 아이디어, 애니메이션 타이밍 초안, UX 및 위험 평가 | 렌더링, 상태 전이, 시간 계산, 입력 처리, 파일 I/O, 빌드, 테스트, 스키마 검증, 서명 |
+| 시각 스냅샷의 정성 비교와 부자연스러운 전이 설명 | 픽셀 차이, FPS/CPU/메모리 측정, 결정적 시드 재생, 만료 시각 비교 |
+
+#### Step 01: Product Specification Freeze
+1) Step Goal:
+v1 사용자 경험과 출시 기준을 구현 가능한 수준으로 고정한다.
+
+2) Input / Output:
+- Input: 사용자 요구사항, 지원 OS, 배포 방식 가정
+- Output: `docs/product-spec-v1.md`, 승인/미결정 목록
+
+3) LLM Decision Area:
+행동 우선순위, 재미와 방해 사이 균형, 누락된 예외 상황을 제안한다.
+
+4) Code Processing Area:
+문서 필수 섹션, 요구사항 ID, 추적성 표를 검사한다.
+
+5) Success Criteria:
+v1/v2 범위, 사용자 흐름, 8개 이상 행동, 접근성, 성능, 실패 기준이 승인 가능하게 명시된다.
+
+6) Validation Method:
+규칙 기반 문서 검사 후 사용자 리뷰 1회. 미결정 출시 차단 항목은 0개여야 한다.
+
+7) Failure Handling:
+모호한 정책은 `NEEDS_USER_INPUT`으로 전환한다. 비핵심 시각 선택은 기본값으로 기록하고 진행한다.
+
+8) Skills / Scripts:
+- Skill: `desktop-avatar-planner`
+- Script: `scripts/validate_product_spec.py`
+
+9) Intermediate Artifact Rule:
+`output/step01_product_spec.json`
+
+#### Step 02: Character and Motion Design
+1) Step Goal:
+이미지 에셋 없이 고디테일 캐릭터와 자연스러운 모션을 재현할 명세를 만든다.
+
+2) Input / Output:
+- Input: 승인된 제품 사양, 캐릭터 아트 디렉션
+- Output: 파츠 계층, 색/재질 토큰, 공통 감정 스키마, 성격 프로필, 표정 블렌드, 감정별 행동 카탈로그, 포즈 스냅샷
+
+3) LLM Decision Area:
+공통 감정의 의미를 유지하면서 성격이 드러나는 idle 변주와 anticipation/follow-through 타이밍을 제안하고 부자연스러운 포즈를 평가한다.
+
+4) Code Processing Area:
+Character DSL과 감정/성격 스키마 검증, 결정적 감정 전이 및 타임라인 샘플링, Skia 렌더 명령 생성, 기준 프레임 캡처를 수행한다.
+
+5) Success Criteria:
+필수 공통 감정이 모두 표현되고, 눈 깜박임, 호흡, 둘러보기, 손 흔들기, 점프, 졸기, 잠들기, 깨기, 클릭 놀람, 드래그 반응 중 최소 8개가 있으며 전환 시 파츠 튐이 없다. 각 공통 감정에는 최소 2개 행동 변주가 연결된다.
+
+6) Validation Method:
+24/30/60 FPS 결정적 재생, 필수 감정 커버리지 검사, 주요 포즈 스냅샷 비교, 사람의 실루엣·표정·모션 리뷰를 병행한다.
+
+7) Failure Handling:
+스키마 오류는 2회 자동 수정한다. 시각 품질 미달은 해당 파츠/모션만 재설계하고 전체 런타임을 변경하지 않는다.
+
+8) Skills / Scripts:
+- Skill: `avatar-motion-review`
+- Script: `scripts/validate_character_dsl.py`, `scripts/capture_golden_frames.sh`
+
+9) Intermediate Artifact Rule:
+`output/step02_character_motion.json`
+
+#### Step 03: Portable Core Contract
+1) Step Goal:
+C++ 코어와 OS 셸 사이의 안정적인 API 및 데이터 계약을 만든다.
+
+2) Input / Output:
+- Input: 캐릭터/모션 명세, 이벤트 목록
+- Output: C ABI, 이벤트/상태 스키마, 렌더러·시계·저장소 포트 인터페이스
+
+3) LLM Decision Area:
+과도한 추상화 여부와 v2 확장 지점의 필요성을 평가한다.
+
+4) Code Processing Area:
+헤더 호환성 검사, JSON Schema 검증, 단위 테스트, 메모리/스레드 안전성 검사를 수행한다.
+
+5) Success Criteria:
+코어가 Cocoa 헤더 없이 빌드되고 고정 시드에서 동일 이벤트 로그와 포즈 값을 생성한다.
+
+6) Validation Method:
+CMake macOS 빌드, 단위 테스트, sanitizer, 공개 헤더 의존성 검사를 실행한다.
+
+7) Failure Handling:
+ABI 누수나 순환 의존성이 있으면 어댑터 경계를 수정한다. 두 번 실패하면 설계 결정을 기록하고 사람 리뷰를 요청한다.
+
+8) Skills / Scripts:
+- Skill: none
+- Script: `scripts/check_core_boundary.sh`
+
+9) Intermediate Artifact Rule:
+`output/step03_core_contract.json`
+
+#### Step 04: macOS Platform Shell
+1) Step Goal:
+투명 캐릭터 창, 메뉴바, 입력과 설정을 네이티브 macOS 경험으로 구현한다.
+
+2) Input / Output:
+- Input: 코어 API, 제품 사양
+- Output: 서명 전 `.app`, 설정 UI, 플랫폼 이벤트 어댑터
+
+3) LLM Decision Area:
+메뉴 문구, 클릭 통과 전환의 발견 가능성, 화면 밖 복구 UX를 검토한다.
+
+4) Code Processing Area:
+`NSPanel` 생성, 투명/무테/비활성화 가능 창, 포인터 hit-test, 화면 좌표 보정, Preferences 저장, 렌더 surface 연결을 구현한다.
+
+5) Success Criteria:
+다중 디스플레이·Space·전체 화면 앱 환경에서 캐릭터가 복구 가능하고, 다른 앱 입력을 가로채지 않으며, 재실행 위치가 유효 화면 안에 있다.
+
+6) Validation Method:
+XCTest와 수동 체크리스트로 디스플레이 분리/연결, 해상도 변경, 절전/깨우기, 앱 재실행을 검증한다.
+
+7) Failure Handling:
+저장 위치가 화면 밖이면 주 디스플레이 우하단 안전 영역으로 이동한다. 렌더 surface 실패 시 메뉴바에 오류를 표시하고 안전 종료한다.
+
+8) Skills / Scripts:
+- Skill: none
+- Script: `scripts/test_macos_window_states.sh`
+
+9) Intermediate Artifact Rule:
+`output/step04_macos_shell.json`
+
+#### Step 05: Integration and Quality Gate
+1) Step Goal:
+시각 품질, 안정성, 성능, 사용 방해 여부를 출시 기준으로 검증한다.
+
+2) Input / Output:
+- Input: 통합 앱, golden frames, 테스트 시나리오
+- Output: 품질 보고서, 결함 목록, release candidate
+
+3) LLM Decision Area:
+모션의 귀여움, 반복 피로도, 표정 가독성, 전이 자연스러움을 정성 평가한다.
+
+4) Code Processing Area:
+장시간 soak, FPS/frame-time, CPU/RAM, 누수, 크래시, 스냅샷 diff를 측정한다.
+
+5) Success Criteria:
+8시간 실행 중 크래시 0회, 메모리 지속 증가 없음, p95 frame time이 60 FPS 예산 이내이며 P0/P1 결함이 0개다.
+
+6) Validation Method:
+Instruments 결과, sanitizer, XCTest, golden image 허용 오차, 3인 이상 관찰 테스트를 사용한다.
+
+7) Failure Handling:
+성능 실패 시 파츠 캐시·비가시 프레임 억제·30 FPS 저전력 모드를 순서대로 적용한다. 품질 실패는 문제 행동을 비활성화한 뒤 재작업한다.
+
+8) Skills / Scripts:
+- Skill: `avatar-motion-review`
+- Script: `scripts/run_quality_gate.sh`
+
+9) Intermediate Artifact Rule:
+`output/step05_quality_report.md`
+
+#### Step 06: Release and v2 Readiness
+1) Step Goal:
+macOS v1을 배포 가능하게 만들고 v2 기능이 코어를 훼손하지 않고 추가될 수 있음을 확인한다.
+
+2) Input / Output:
+- Input: release candidate, 배포 계정/인증서, v2 인터페이스
+- Output: 공증된 패키지, 릴리스 체크리스트, 검증된 캐릭터 카탈로그·광고 환경 설정, v2 결정 기록
+
+3) LLM Decision Area:
+출시 노트, 개인정보 문구, 광고 공급자 미확정 위험과 대체 수익화 결정을 정리한다.
+
+4) Code Processing Area:
+codesign/notarization, SBOM/라이선스 목록, 업데이트 메타데이터, 캐릭터 카탈로그/환경별 광고 설정 검사, 모의 entitlement 만료 테스트를 수행한다.
+
+5) Success Criteria:
+Gatekeeper 경고 없이 설치·실행되고, v2 모의 캐릭터의 `free/rewarded/purchase/disabled` 정책과 entitlement 어댑터가 코어 변경 없이 연결된다. 개발 빌드에는 운영 광고 ID가, 운영 빌드에는 mock/테스트 ID가 포함되지 않는다.
+
+6) Validation Method:
+깨끗한 macOS 사용자 계정 설치 테스트, 서명 검증, 카탈로그·환경 설정 validator, 광고 성공/취소/재고 없음/중복 콜백, 오프라인/시간 변경 entitlement 테스트를 수행한다.
+
+7) Failure Handling:
+서명·공증 실패는 로그를 보존하고 패키징만 최대 2회 재시도한다. 광고 공급자가 macOS 또는 정책 요건을 충족하지 않으면 광고 출시는 중단하고 StoreKit 영구 해금으로 전환한다.
+
+8) Skills / Scripts:
+- Skill: none
+- Script: `scripts/validate_character_catalog.py`, `scripts/validate_ad_configuration.py`, `scripts/package_macos.sh`, `scripts/test_entitlement_clock.py`
+
+9) Intermediate Artifact Rule:
+`output/step06_release_readiness.md`
+
+### State Model
+| State | Entry Condition | Exit Condition | Next State |
+|---|---|---|---|
+| `COLLECTING_REQUIREMENTS` | 제품·캐릭터·배포 요구가 불완전함 | v1/v2 범위와 기본 가정이 확인됨 | `PLANNING` |
+| `PLANNING` | 사양 또는 단계 설계를 작성 중 | 구현 가능한 계약과 검증 기준이 준비됨 | `RUNNING_SCRIPT` or `VALIDATING` |
+| `RUNNING_SCRIPT` | 빌드, 렌더 캡처, 테스트 또는 패키징 실행 | 스크립트 성공 또는 복구 불가 실패 | `VALIDATING` or `FAILED` |
+| `VALIDATING` | 산출물의 규칙·시각·성능 검사 중 | 통과, 사람 결정 필요, 또는 실패 판정 | `DONE` or `NEEDS_USER_INPUT` or `FAILED` |
+| `NEEDS_USER_INPUT` | 캐릭터 외형, 배포, 정책 등 사람 결정 필요 | 사용자가 결정을 제공함 | `PLANNING` or `DONE` |
+| `DONE` | 승인 기준을 모두 통과함 | Terminal | none |
+| `FAILED` | 입력/권한/빌드가 반복 실패하고 안전한 복구 없음 | Terminal | none |
+
+## 3. Implementation Spec
+
+### Recommended Folder Structure
+```text
+/project-root
+  AGENTS.md
+  CMakeLists.txt
+  /avatar-core
+    /include/avatar
+    /src
+    /characters/girl01
+    /catalog
+      characters.yaml
+      character.schema.json
+    /schemas
+    /tests
+  /platforms
+    /macos
+      /DesktopAvatar.xcodeproj
+      /App
+      /Bridge
+      /Settings
+      /Tests
+    /windows              # v2
+    /linux                # v2
+  /config
+    monetization.example.json
+    monetization.development.json
+    monetization.staging.json
+    # monetization.production.json은 CI에서 생성하고 Git에 커밋하지 않음
+  /third_party
+  /.agents
+    /skills
+      /desktop-avatar-planner
+        SKILL.md
+        /scripts
+        /references
+      /avatar-motion-review
+        SKILL.md
+        /scripts
+        /references
+  /.codex
+    /agents               # v1은 비워 둠; 단일 Codex agent 사용
+  /docs
+  /output
+  /scripts
+    validate_character_catalog.py
+    validate_ad_configuration.py
+  /dist
+```
+
+### AGENTS.md Responsibilities
+- 작업을 제품 사양, 캐릭터 명세, 코어, 플랫폼 셸, 검증 단위로 라우팅하고 현재 단계의 승인 기준을 먼저 읽도록 한다.
+- Cocoa 의존성의 `avatar-core/` 유입, 래스터 캐릭터 원화 추가, v1 범위 밖 기능 구현을 금지한다.
+- Character DSL 또는 스킬을 변경하면 해당 validator와 golden-frame 테스트를 반드시 실행한다.
+- 플랫폼별 빌드와 서명 명령, 생성 산출물 위치, 외부 라이선스 기록 규칙을 제공한다.
+
+### Custom Agent Definitions
+| Name | Path | Role | Required Fields |
+|---|---|---|---|
+| none | none | v1 규모에서는 단일 Codex agent와 두 개의 스킬이 조정 비용이 가장 낮음 | n/a |
+
+### Skill and Script Inventory
+| Name | Type | Role | Trigger Condition |
+|---|---|---|---|
+| `desktop-avatar-planner` | skill | v1/v2 범위, 행동 카탈로그, 추적성 관리 | 제품 사양 생성·변경 시 |
+| `avatar-motion-review` | skill | 코드 렌더 스냅샷과 모션의 정성 검토 | 캐릭터 파츠·애니메이션 변경 시 |
+| `validate_product_spec.py` | script | 사양 필수 항목과 요구사항 ID 검사 | Step 01 완료 전 |
+| `validate_character_dsl.py` | script | DSL 스키마와 파츠 참조 검사 | 캐릭터 정의 변경 시 |
+| `check_core_boundary.sh` | script | Cocoa 헤더 및 역방향 의존성 탐지 | 코어 변경 시 |
+| `run_quality_gate.sh` | script | 테스트·성능·스냅샷 결과 집계 | release candidate 생성 시 |
+| `validate_character_catalog.py` | script | 캐릭터별 접근 정책, 상품/광고 참조, 기본 캐릭터 가용성 검사 | 캐릭터 등록 또는 정책 변경 시 |
+| `validate_ad_configuration.py` | script | 환경별 광고 단위, 테스트 ID, 비밀값 노출, 누락 설정 검사 | 광고 설정·빌드 환경 변경 시 |
+| `package_macos.sh` | script | 서명, 공증, 패키징 | 배포 권한이 제공된 경우 |
+
+### Skill Creation Rules
+
+> 이 설계서에 정의된 모든 스킬은 구현 시 반드시 `skill-creator` 스킬(`/skill-creator`)을 사용하여 생성할 것.
+> 직접 SKILL.md를 수동 작성하지 말 것 — 규격 불일치 및 트리거 실패의 원인이 됨.
+
+skill-creator가 보장하는 규격:
+1. SKILL.md frontmatter (`name`, `description`) 필수 필드 준수
+2. `description`의 트리거 정확도 최적화 (eval 기반 optimization loop)
+3. 스킬 저장 위치 `.agents/skills/<skill-name>/` 규격 준수
+4. 폴더 구조 (`SKILL.md` + `scripts/` + `references/`) 규격 준수
+5. Progressive disclosure: SKILL.md 본문 500줄 이내, 대용량 참조는 `references/`로 분리
+6. 테스트 프롬프트 실행 및 품질 검증 완료
+
+### Core Artifacts
+| Path | Format | Producer | Purpose |
+|---|---|---|---|
+| `output/step01_product_spec.json` | json | Step 01 | 범위·승인·요구사항 추적 |
+| `output/step02_character_motion.json` | json | Step 02 | 캐릭터 파츠와 행동 설계 결과 |
+| `output/step03_core_contract.json` | json | Step 03 | 코어 API 및 경계 검사 결과 |
+| `output/step04_macos_shell.json` | json | Step 04 | macOS 환경별 동작 결과 |
+| `output/step05_quality_report.md` | md | Step 05 | 성능·안정성·시각 품질 판정 |
+| `output/step06_release_readiness.md` | md | Step 06 | 서명·공증·v2 준비 판정 |
+
+### Product Architecture
+```text
+macOS: Swift/AppKit shell ─┐
+Windows: WinUI/Win32 shell ├─ C ABI / thin adapter ─ C++20 Avatar Core ─ Skia
+Linux: GTK/Qt shell ───────┘                         ├─ Character DSL
+                                                     ├─ Behavior Graph
+                                                     ├─ Timeline/Physics-lite
+                                                     └─ Entitlement Port (v2)
+```
+
+- **Render model:** head/body/hair/eyes/mouth/clothes/accessory를 계층화하고 각 파츠는 path, fill, stroke, gradient, clip, transform, z-index로 정의한다. 머리카락 흔들림과 호흡은 제한된 spring/bone 파라미터로 계산한다.
+- **Emotion model:** 런타임 로직은 모든 캐릭터에 공통인 `IDLE`, `BORED`, `CURIOUS`, `AMUSED`, `HAPPY`, `SLEEPY`, `SURPRISED`, `UPSET`을 사용한다. 감정은 애니메이션 이름이 아니라 의미 상태이며, `valence`(-1...1), `arousal`(0...1), `intensity`(0...1), `enteredAt`, `minimumDuration`을 가진다.
+- **Personality model:** 캐릭터별 `curiosity`, `playfulness`, `energy`, `shyness`, `patience`, `affection` 성향값이 감정 전이 임계치와 행동 가중치를 조절한다. 예를 들어 같은 무입력 시간에도 인내심이 낮은 고양이는 소녀보다 빨리 `BORED`로 전환할 수 있다.
+- **Expression model:** 각 캐릭터의 `ExpressionMap`이 공통 감정을 눈·눈썹·입·귀·꼬리·자세·이펙트 파라미터와 2개 이상의 행동 후보로 변환한다. 따라서 `CURIOUS`에서 소녀는 몸을 기울여 관찰하고, 고양이는 귀를 세우고 앞발로 건드리며, 리트리버는 고개를 갸웃하고 꼬리를 흔들 수 있다.
+- **Signature emotion:** 공통 상태를 대체하지 않는 선택적 캐릭터 전용 상태를 허용한다. 예시는 소녀의 `DREAMY`, 고양이의 `MISCHIEVOUS`, 강아지의 `ZOOMIES`, 리트리버의 `DEVOTED`다. 전용 상태는 반드시 가장 가까운 공통 감정으로 fallback되어 UI·저장·테스트 호환성을 유지한다.
+- **Animation model:** fixed-step simulation과 presentation interpolation을 분리한다. 행동 계층은 `emotion -> context -> action variant` 순으로 선택하며, `idle`, `attention`, `interact`, `sleep`, `drag`, `recover` 컨텍스트와 짧은 one-shot clip으로 구성한다. 같은 클립의 즉시 반복을 막는 cooldown과 최근 이력 감쇠를 적용한다.
+- **Window model:** 캐릭터의 실제 실루엣 hit region만 상호작용하며, 평상시 주변 투명 영역은 클릭을 통과시킨다. 메뉴바에서 전체 클릭 통과, 일시 정지, 숨기기, 종료를 제공한다.
+- **Power model:** 화면이 잠기거나 캐릭터가 가려지면 렌더를 중지하고, 움직임이 없을 때 프레임률을 낮춘다. 배터리 저전력 모드는 30 FPS로 전환한다.
+- **Persistence model:** 플랫폼 셸이 논리 좌표와 display ID를 저장하고, 코어에는 플랫폼 중립 설정 DTO만 전달한다.
+- **Monetization model (v2):** 캐릭터 카탈로그의 `accessPolicy`가 `free`, `rewarded`, `purchase`, `disabled` 중 하나를 선언하고, `EntitlementProvider`가 `free`, `rewarded(until)`, `purchased` 사용 권리를 반환한다. 광고 SDK는 플랫폼 플러그인으로만 존재한다. 시스템 시계 조작 방지를 위해 온라인일 때 서버 서명 만료를 우선하고, 오프라인 grace period를 명시한다.
+
+### Character Monetization Configuration
+캐릭터 추가 작업은 코드 수정이 아니라 `avatar-core/catalog/characters.yaml` 등록으로 완료한다. 예시 구조는 구현 계약을 설명하기 위한 것이며 실제 스키마가 단일 기준이다.
+
+```yaml
+characters:
+  - id: girl01
+    contentVersion: 1
+    enabled: true
+    default: true
+    accessPolicy:
+      type: free
+
+  - id: kitten01
+    contentVersion: 1
+    enabled: true
+    default: false
+    accessPolicy:
+      type: rewarded
+      placementKey: character_unlock
+      entitlementDurationHours: 24
+      cooldownMinutes: 0
+      fallback: purchase
+      fallbackProductKey: character_kitten01
+```
+
+광고 공급자와 실제 광고 단위는 캐릭터가 참조하는 논리 키를 통해 환경별 설정에 연결한다.
+
+```json
+{
+  "environment": "development",
+  "provider": "mock",
+  "placements": {
+    "character_unlock": {
+      "macosAdUnitId": "PROVIDER_OFFICIAL_TEST_ID",
+      "serverSideVerification": false
+    }
+  },
+  "products": {
+    "character_kitten01": "com.example.avatar.character.kitten01"
+  }
+}
+```
+
+개발 단계 설정 규칙:
+
+- `development`: `mock` 또는 공급자 공식 테스트 광고만 허용한다. 성공·취소·재고 없음·네트워크 실패·잘못된 서명 시나리오를 개발 메뉴에서 선택할 수 있다.
+- `staging`: 실제 SDK와 테스트 광고 단위를 사용하고 서버 보상 검증을 통합 테스트한다. 내부 서명 빌드로만 배포한다.
+- `production`: CI가 운영 광고 단위와 검증 URL을 주입한다. 로컬 파일과 Git 커밋을 금지한다.
+- 캐릭터는 실제 광고 단위 ID가 아닌 `placementKey`만 안다. 따라서 공급자 교체나 플랫폼 추가 시 캐릭터 파일을 수정하지 않는다.
+- `rewarded`에는 `entitlementDurationHours`, `placementKey`, 실패 시 정책을 필수로 한다. `purchase`에는 StoreKit/플랫폼 상품 논리 키가 필수다.
+- 최소 한 캐릭터는 항상 `enabled: true`, `default: true`, `type: free`여야 한다. 광고 재고나 네트워크가 없어도 앱의 기본 사용이 가능해야 한다.
+- 운영 빌드에서 `mock`, 테스트 광고 ID, 누락된 서버 검증 설정이 감지되면 빌드를 실패시킨다. 개발 빌드에서 알려진 운영 광고 ID가 감지되어도 실패시킨다.
+- 광고 시청 완료 이벤트만으로 즉시 해금하지 않는다. SDK 보상 콜백과 선택적 서버 검증이 성공한 뒤 원자적으로 entitlement를 저장한다. 중복 콜백은 동일 거래 ID로 멱등 처리한다.
+
+### Version Roadmap
+| Version | User Value | Included | Exit Gate |
+|---|---|---|---|
+| v1.0 | 한 캐릭터 자체가 갖고 싶은 데스크톱 토이 | 소녀 1명, 8+ 행동, 클릭/드래그, 메뉴바/설정, macOS | 잔존 사용성·성능·안정성 검증 |
+| v1.1 | 반복 사용의 신선함 | 행동 빈도 조정, 소소한 이벤트, 접근성 개선 | 7일 반복 테스트에서 과도한 반복 없음 |
+| v2.0 | 선택과 수집, 상황 반응 | 고양이/강아지/리트리버, 선택 UI, CPU/메모리 반응, 24시간 보상 해금 또는 StoreKit 영구 해금 | 광고 macOS 지원·정책·경제성 검증 |
+| v3.0 | 플랫폼 확장 | Windows 셸, 이후 Linux 셸 | 동일 Character DSL golden frames 및 행동 로그 통과 |
+
+### Shared Emotion Contract
+| Common emotion | Entry examples | Required expression intent | Exit examples |
+|---|---|---|---|
+| `IDLE` | 실행, 행동 종료, 안정 상태 | 편안한 호흡과 작은 시선/자세 변화 | 무입력, 클릭, 주변 이벤트 |
+| `BORED` | 일정 시간 상호작용 없음 | 하품, 축 처짐, 혼자 놀 거리 찾기 | 사용자 반응, 졸림, 자발 놀이 |
+| `CURIOUS` | 포인터 접근, 새 이벤트 | 대상 추적, 몸 또는 머리 기울임 | 조사 완료, 클릭, 흥미 상실 |
+| `AMUSED` | 재미있는 상호작용 성공 | 웃음과 장난스러운 몸짓 | 에너지 감소, 반복 종료 |
+| `HAPPY` | 긍정 상호작용 누적 | 밝고 안정적인 기쁨 | 시간 경과, 다른 이벤트 |
+| `SLEEPY` | 장시간 무입력, 늦은 시간 | 느린 눈, 하품, 앉거나 눕기 | 깨우기, 수면 진입 |
+| `SURPRISED` | 갑작스러운 클릭·드래그 | 짧고 명확한 놀람 후 회복 | 0.3~1.5초 후 이전/새 상태 |
+| `UPSET` | 과도한 반복 방해 | 안전하고 코믹한 불만, 공격성 금지 | 사과성 상호작용, cooldown |
+
+감정 전이는 순수 C++ 규칙으로 결정하며 실행 중 LLM을 호출하지 않는다. 입력 이벤트, 경과 시간, 성격값, 최근 행동 이력을 받아 고정 시드에서 재현 가능한 결과를 내야 한다. 캐릭터를 추가할 때는 공통 8개 감정의 `ExpressionMap`과 fallback을 모두 제공해야 등록될 수 있다.
+
+### Monetization Decision Gate
+- v1은 무료 단일 캐릭터로 제품 재미, 1일/7일 재사용, 평균 세션, 성능을 먼저 검증한다.
+- v2에서 무료 기본 캐릭터 1개, 잠금 캐릭터 2개 이상일 때만 보상 광고가 의미 있다.
+- 기본안은 광고 1회 완료 후 선택 캐릭터 24시간 해금이다. 실패·취소·광고 재고 없음은 해금하지 않되 사용자에게 구매 대안을 제시한다.
+- 다만 AdMob 공식 문서는 iOS SDK를 안내할 뿐 macOS 네이티브 지원을 명시하지 않는다. 출시 전 공급자의 macOS SDK, 보상 검증 콜백, 개인정보/동의, App Store 심사 적합성을 서면 확인한다.
+- 위 조건 중 하나라도 실패하면 StoreKit 2 비소모성 인앱 구매로 캐릭터를 영구 해금한다. StoreKit 2의 Swift 기반 API와 App Store 서명 거래는 macOS 12+에서 지원된다.
+- 참고: [Google Mobile Ads iOS 시작 문서](https://developers.google.com/admob/ios/quick-start), [Apple StoreKit API 선택](https://developer.apple.com/documentation/storekit/choosing-a-storekit-api-for-in-app-purchases), [Apple In-App Purchase](https://developer.apple.com/documentation/storekit/in-app-purchase)
+
+## 4. Validation Checklist
+
+- [ ] Every workflow step has all 9 required fields
+- [ ] Intermediate artifacts use the `output/stepNN_<name>.<ext>` rule
+- [ ] LLM vs code responsibilities are separated clearly
+- [ ] Human review points are explicit where needed
+- [ ] Codex skill paths use `.agents/skills/...`
+- [ ] Codex custom subagents use `.codex/agents/*.toml`
+- [ ] Skill additions or updates mention `skill-creator`
+- [ ] v1 and v2 scopes are separated
+- [ ] Swift/C++/Skia portability boundary is explicit
+- [ ] Rewarded advertising has a macOS support and policy fallback gate
