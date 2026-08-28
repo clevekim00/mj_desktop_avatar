@@ -6,13 +6,16 @@ final class AvatarView: NSView {
     var onDragEnded: (() -> Void)?
     var onAutonomousMove: ((CGFloat) -> Void)?
     var facingRight = true
+    var characterID = CharacterDefinition.girl.id {
+        didSet { needsDisplay = true }
+    }
     private var timer: Timer?
     private var trackingAreaRef: NSTrackingArea?
     private var dragOrigin: NSPoint?
 
     init(engine: EmotionEngine) {
         self.engine = engine
-        super.init(frame: NSRect(x: 0, y: 0, width: 140, height: 190))
+        super.init(frame: NSRect(x: 0, y: 0, width: 110, height: 145))
         wantsLayer = true
         layer?.backgroundColor = NSColor.clear.cgColor
         startAnimating()
@@ -78,16 +81,23 @@ final class AvatarView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
         guard let context = NSGraphicsContext.current?.cgContext else { return }
-        BoyCharacterPainter.draw(in: context, bounds: bounds, snapshot: engine.snapshot, facingRight: facingRight)
+        if characterID == CharacterDefinition.cat.id {
+            CatCharacterPainter.draw(in: context, bounds: bounds, snapshot: engine.snapshot, facingRight: facingRight)
+        } else if characterID == CharacterDefinition.boy.id {
+            BoyCharacterPainter.draw(in: context, bounds: bounds, snapshot: engine.snapshot, facingRight: facingRight)
+        } else {
+            SwingingGirlPainter.draw(in: context, bounds: bounds, snapshot: engine.snapshot)
+        }
     }
 
     private func startAnimating() {
         timer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
             guard let self else { return }
             self.engine.handle(.tick(ProcessInfo.processInfo.systemUptime))
-            switch self.engine.snapshot.action {
-            case .walking: self.onAutonomousMove?(0.7)
-            case .running: self.onAutonomousMove?(1.8)
+            switch (self.characterID, self.engine.snapshot.action) {
+            case (CharacterDefinition.cat.id, _): self.onAutonomousMove?(1.35)
+            case (CharacterDefinition.boy.id, .walking): self.onAutonomousMove?(0.7)
+            case (CharacterDefinition.boy.id, .running): self.onAutonomousMove?(1.8)
             default: break
             }
             self.needsDisplay = true

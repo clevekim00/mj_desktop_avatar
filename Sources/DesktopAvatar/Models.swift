@@ -46,12 +46,28 @@ struct CharacterDefinition: Codable, Equatable {
     let accessPolicy: AccessPolicy
     let personality: PersonalityProfile
 
+    static let girl = CharacterDefinition(
+        id: "girl01",
+        displayName: "Momo",
+        accessPolicy: .free,
+        personality: PersonalityProfile(shyness: 0.48, patience: 0.72)
+    )
+
     static let boy = CharacterDefinition(
         id: "boy01",
-        displayName: "토리",
-        accessPolicy: .free,
+        displayName: "Tori",
+        accessPolicy: .rewarded,
         personality: PersonalityProfile()
     )
+
+    static let cat = CharacterDefinition(
+        id: "cat01",
+        displayName: "Mimi",
+        accessPolicy: .free,
+        personality: PersonalityProfile(curiosity: 0.92, playfulness: 0.94, energy: 0.88, shyness: 0.18, patience: 0.30, affection: 0.76)
+    )
+
+    static let all = [girl, boy, cat]
 }
 
 enum AvatarAction: String, CaseIterable, Codable {

@@ -28,8 +28,20 @@ final class EmotionEngineTests: XCTestCase {
         XCTAssertEqual(engine.snapshot.emotion, .sleepy)
     }
 
-    func testCharacterIsFreeInV1() {
-        XCTAssertEqual(CharacterDefinition.boy.accessPolicy, .free)
+    func testGirlIsDefaultFreeCharacterAndBoyRequiresReward() {
+        XCTAssertEqual(CharacterDefinition.all.first, .girl)
+        XCTAssertEqual(CharacterDefinition.girl.accessPolicy, .free)
+        XCTAssertEqual(CharacterDefinition.boy.accessPolicy, .rewarded)
+        XCTAssertEqual(CharacterDefinition.cat.accessPolicy, .free)
+        XCTAssertEqual(CharacterDefinition.all.count, 3)
+    }
+
+    func testUnsupportedSystemLanguageFallsBackToEsperanto() {
+        XCTAssertEqual(AppLanguage.resolve("fr-FR"), .esperanto)
+        XCTAssertEqual(AppLanguage.resolve("ko-KR"), .korean)
+        XCTAssertEqual(AppLanguage.resolve("en-US"), .english)
+        XCTAssertEqual(AppLanguage.resolve("ja-JP"), .japanese)
+        XCTAssertEqual(AppLanguage.resolve("zh-CN"), .chinese)
     }
 
     func testActionCycleIncludesRequestedBehaviors() {
