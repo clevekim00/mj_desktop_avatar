@@ -43,31 +43,56 @@ enum AccessPolicy: String, Codable {
 struct CharacterDefinition: Codable, Equatable {
     let id: String
     let displayName: String
+    let locked: Bool
     let accessPolicy: AccessPolicy
+    let spriteSheet: String
+    let gridColumns: Int
+    let gridRows: Int
+    let backgroundMode: String
+    let renderScale: Double
+    let bottomPadding: Double
+    let runningBottomPadding: Double
+    let screenMovement: ScreenMovementDefinition
+    let reactions: [Emotion]
+    let animations: [String: SpriteAnimationDefinition]
+    let dialogues: [String: [String]]
     let personality: PersonalityProfile
 
-    static let girl = CharacterDefinition(
-        id: "girl01",
-        displayName: "Momo",
-        accessPolicy: .free,
-        personality: PersonalityProfile(shyness: 0.48, patience: 0.72)
-    )
+    static var all: [CharacterDefinition] { CharacterCatalog.shared.characters }
+    static var girl: CharacterDefinition { CharacterCatalog.shared.character(id: "girl01")! }
+    static var boy: CharacterDefinition { CharacterCatalog.shared.character(id: "boy01")! }
+    static var cat: CharacterDefinition { CharacterCatalog.shared.character(id: "cat01")! }
+    static var dog: CharacterDefinition { CharacterCatalog.shared.character(id: "dog01")! }
+}
 
-    static let boy = CharacterDefinition(
-        id: "boy01",
-        displayName: "Tori",
-        accessPolicy: .rewarded,
-        personality: PersonalityProfile()
-    )
+struct ScreenMovementDefinition: Codable, Equatable {
+    let walkingSpeed: Double
+    let runningSpeed: Double
+}
 
-    static let cat = CharacterDefinition(
-        id: "cat01",
-        displayName: "Mimi",
-        accessPolicy: .free,
-        personality: PersonalityProfile(curiosity: 0.92, playfulness: 0.94, energy: 0.88, shyness: 0.18, patience: 0.30, affection: 0.76)
-    )
+struct SpriteAnimationDefinition: Codable, Equatable {
+    let frames: [Int]
+    let fps: Double
+    let loop: Bool
+    let bottomInsetPixels: Double?
+}
 
-    static let all = [girl, boy, cat]
+struct CharacterCatalog: Codable {
+    let version: Int
+    let characters: [CharacterDefinition]
+
+    static let shared: CharacterCatalog = {
+        guard let url = Bundle.module.url(forResource: "characters", withExtension: "json", subdirectory: "Resources"),
+              let data = try? Data(contentsOf: url),
+              let catalog = try? JSONDecoder().decode(CharacterCatalog.self, from: data) else {
+            fatalError("Resources/characters.json could not be loaded")
+        }
+        return catalog
+    }()
+
+    func character(id: String) -> CharacterDefinition? {
+        characters.first { $0.id == id }
+    }
 }
 
 enum AvatarAction: String, CaseIterable, Codable {

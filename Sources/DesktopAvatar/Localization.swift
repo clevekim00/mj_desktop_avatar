@@ -51,6 +51,7 @@ enum L10n {
         "selected": [.esperanto: "Elektita", .english: "Selected", .japanese: "選択中", .chinese: "已选择", .korean: "선택됨"],
         "select": [.esperanto: "Elekti", .english: "Select", .japanese: "選択", .chinese: "选择", .korean: "선택"],
         "language": [.esperanto: "Lingvo", .english: "Language", .japanese: "言語", .chinese: "语言", .korean: "언어"],
+        "characterSize": [.esperanto: "Grando", .english: "Character size", .japanese: "キャラクターサイズ", .chinese: "角色大小", .korean: "캐릭터 크기"],
         "languageNote": [.esperanto: "Sistemo aŭ konservita elekto · Esperanto defaŭlte", .english: "System or saved choice · Esperanto fallback", .japanese: "システムまたは保存した設定・既定はエスペラント", .chinese: "系统或已保存设置 · 默认世界语", .korean: "시스템 또는 저장된 설정 · 기본 언어 에스페란토어"],
         "momo": [.esperanto: "Momo", .english: "Momo", .japanese: "モモ", .chinese: "桃桃", .korean: "모모"],
         "tori": [.esperanto: "Tori", .english: "Tori", .japanese: "トリ", .chinese: "托里", .korean: "토리"],

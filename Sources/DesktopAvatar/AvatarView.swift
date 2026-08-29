@@ -5,6 +5,7 @@ final class AvatarView: NSView {
     var onDragWindow: ((NSPoint) -> Void)?
     var onDragEnded: (() -> Void)?
     var onAutonomousMove: ((CGFloat) -> Void)?
+    var onMessageChanged: ((String?) -> Void)?
     var facingRight = true
     var characterID = CharacterDefinition.girl.id {
         didSet { needsDisplay = true }
@@ -12,6 +13,7 @@ final class AvatarView: NSView {
     private var timer: Timer?
     private var trackingAreaRef: NSTrackingArea?
     private var dragOrigin: NSPoint?
+    private var lastPresentedMessage: String?
 
     init(engine: EmotionEngine) {
         self.engine = engine
@@ -81,6 +83,9 @@ final class AvatarView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
         guard let context = NSGraphicsContext.current?.cgContext else { return }
+        if SpriteCharacterPainter.draw(characterID: characterID, in: context, bounds: bounds, snapshot: engine.snapshot, facingRight: facingRight) {
+            return
+        }
         if characterID == CharacterDefinition.cat.id {
             CatCharacterPainter.draw(in: context, bounds: bounds, snapshot: engine.snapshot, facingRight: facingRight)
         } else if characterID == CharacterDefinition.boy.id {
@@ -94,11 +99,18 @@ final class AvatarView: NSView {
         timer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
             guard let self else { return }
             self.engine.handle(.tick(ProcessInfo.processInfo.systemUptime))
-            switch (self.characterID, self.engine.snapshot.action) {
-            case (CharacterDefinition.cat.id, _): self.onAutonomousMove?(1.35)
-            case (CharacterDefinition.boy.id, .walking): self.onAutonomousMove?(0.7)
-            case (CharacterDefinition.boy.id, .running): self.onAutonomousMove?(1.8)
-            default: break
+            if self.engine.snapshot.message != self.lastPresentedMessage {
+                self.lastPresentedMessage = self.engine.snapshot.message
+                self.onMessageChanged?(self.lastPresentedMessage)
+            }
+            if let character = CharacterCatalog.shared.character(id: self.characterID) {
+                let speed: Double
+                switch self.engine.snapshot.action {
+                case .walking: speed = character.screenMovement.walkingSpeed
+                case .running: speed = character.screenMovement.runningSpeed
+                default: speed = 0
+                }
+                if speed > 0 { self.onAutonomousMove?(CGFloat(speed)) }
             }
             self.needsDisplay = true
         }

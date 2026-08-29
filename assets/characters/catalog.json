@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "characters": [
+    { "id": "girl01", "nameKey": "momo", "accessPolicy": "free", "manifest": "girl01/character.json" },
+    { "id": "boy01", "nameKey": "tori", "accessPolicy": "free", "locked": false, "manifest": "boy01/character.json" },
+    { "id": "cat01", "nameKey": "mimi", "accessPolicy": "free", "manifest": "cat01/character.json" },
+    { "id": "dog01", "nameKey": "bori", "accessPolicy": "free", "locked": false, "manifest": "dog01/character.json" }
+  ]
+}

@@ -10,7 +10,8 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "DesktopAvatar",
-            path: "Sources/DesktopAvatar"
+            path: "Sources/DesktopAvatar",
+            resources: [.copy("Resources")]
         ),
         .testTarget(
             name: "DesktopAvatarTests",

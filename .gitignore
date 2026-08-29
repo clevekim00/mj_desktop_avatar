@@ -1,3 +1,5 @@
 .build/
+build/
+build-cocos/
 .DS_Store
-*.xcuserstate
+current-screen.png

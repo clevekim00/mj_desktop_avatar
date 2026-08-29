@@ -1,47 +1,59 @@
 # Desktop Avatar Toy Codex Automation Blueprint
-> Created: 2026-08-27
+> Created: 2026-08-27 · Updated: 2026-08-28
 > Purpose: Codex implementation blueprint
+
+> **v1.0 current decision:** 이 문서의 과거 코드 드로잉/Skia/단일 캐릭터 가정보다 본 결정이 우선한다. 플랫폼 창과 설정은 OS 네이티브 셸이 담당하고, 캐릭터 렌더링은 Cocos2d-x v4 및 PNG 스프라이트 아틀라스로 구현한다. macOS가 첫 배포 대상이며 같은 C++ 런타임과 에셋을 Windows/Linux에서 재사용한다.
+
+> **Sprite generation record:** Higgsfield 플러그인 정보, 모델 설정, 전체 프롬프트, 생성 작업 ID와 원본 시트는 [docs/sprite-generation-higgsfield.md](docs/sprite-generation-higgsfield.md)에 기록한다.
+> **Animated sprite v2:** 실제 16프레임 그네·달리기·다리 흔들기 시트와 생성 프롬프트는 [docs/sprite-animation-v2.md](docs/sprite-animation-v2.md)에 기록한다.
+
+### v1.0 Migration Status
+- 완료: 공용 C++17 `CharacterRuntime`, 결정적 프레임 샘플링, Cocos2d-x `SpriteFrameCache` 어댑터, 좌우 반전, CMake 빌드 옵션, 캐릭터 접근 정책 카탈로그, 에셋 규약.
+- 검증: 공식 Cocos2d-x v4 Metal 엔진과 `desktop_toy_cocos` 정적 라이브러리를 최신 macOS SDK에서 실제 컴파일했다. upstream 호환 수정은 `patches/cocos2d-x-v4-macos-iconv.patch`로 관리한다.
+- 유지: 기존 Swift/AppKit 앱은 네이티브 셸 및 실행 가능한 fallback으로 유지한다.
+- 출시 차단: 모모·토리·미미의 투명 PNG 아틀라스/plist가 아직 없으므로 현재 실행 앱은 코드 드로잉 fallback을 사용한다. 아틀라스가 준비되면 Objective-C++ C ABI surface bridge를 연결하고 fallback을 비활성화해야 Cocos 렌더 마이그레이션이 완료된다.
+- 의도적 제한: CPU/메모리 반응은 v2, Windows/Linux 네이티브 셸과 운영 광고 공급자는 후속 버전이다.
 
 ## 0. Goals and Deliverables
 
 ### Primary Goal
-macOS 데스크톱 위에 항상 떠 있으면서 사용자의 작업을 방해하지 않고, 코드로 그린 고품질 2D 소녀 캐릭터가 자연스럽고 귀여운 행동을 보여주는 데스크톱 토이의 v1을 설계·구현한다. 동시에 Windows/Linux 확장을 위해 플랫폼 창 제어와 캐릭터 렌더링·행동 엔진을 분리한다.
+macOS 메뉴바에 매달리거나 그 위를 달리는 2D 캐릭터가 자연스럽고 귀여운 행동을 보여주는 데스크톱 토이 v1.0을 구현한다. 플랫폼별 창 제어는 네이티브로 유지하고 스프라이트 렌더링·행동 엔진은 Cocos2d-x/C++로 공유해 Windows/Linux 확장 기반을 만든다.
 
 ### Success Definition
 - 앱 실행 후 2초 이내에 투명 배경의 캐릭터가 나타나고 드래그 이동, 클릭 반응, 유휴 행동, 잠들기/깨기, 화면 가장자리 반응을 안정적으로 수행한다.
 - 단일 캐릭터가 최소 8개 행동과 자연스러운 상태 전이를 제공하며, 60 FPS 목표(저전력 모드 30 FPS)에서 캐릭터 자체 CPU 평균 5% 이하, 메모리 150 MB 이하를 목표로 한다.
-- 캐릭터는 PNG 스프라이트나 Live2D 원본 없이 벡터 경로, 도형, 그라디언트, 셰이더 및 파라미터 데이터로 렌더링된다.
+- 캐릭터는 투명 PNG 아틀라스와 JSON 매니페스트로 정의하며 Cocos2d-x `SpriteFrameCache`, `Animation`, `Animate`로 렌더링한다.
 - 모든 캐릭터가 동일한 필수 감정 상태 집합을 구현하고, 캐릭터별 성격·표현·전용 감정으로 서로 다른 행동을 보여준다.
 - 앱 종료·재실행 후 위치, 음량, 항상 위 표시, 자동 시작 설정이 복원된다.
 - 플랫폼 종속 AppKit 코드가 렌더링·행동 코어에 역으로 침투하지 않고, 이후 Windows/Linux 셸이 같은 C++ 코어와 캐릭터 정의를 사용할 수 있다.
-- v2의 시스템 리소스 반응, 복수 캐릭터, 광고 보상형 24시간 해금을 위한 인터페이스와 데이터 모델은 마련하되 v1 사용자 흐름에는 노출하지 않는다.
+- v1은 모모(기본/무료), 토리(보상형 광고 잠금), 미미 고양이(무료)의 카탈로그·설정 UI를 제공한다. 실제 광고 공급자 연결 전에는 개발용 모의 보상만 사용한다.
 
 ### Out of Scope
 - v1의 CPU/메모리 사용량 감지 및 부하 반응 애니메이션
-- v1의 캐릭터 추가·선택 UI와 실제 보상형 광고 송출
+- 실제 운영 광고 송출과 결제
 - 음성 대화, 생성형 AI, 카메라/마이크 사용, 클라우드 계정
-- Live2D, Spine, 대형 PNG 시퀀스 등 별도 캐릭터 에셋 런타임
+- Live2D, Spine 및 3D 캐릭터
 - v1에서 Windows/Linux 실행 파일 출시
 - 물리적으로 정확한 전신 시뮬레이션과 복잡한 게임 기능
 
 ## 1. Working Context
 
 ### Background
-사용자는 macOS 데스크톱에 띄워 두는 귀여운 2D 아바타를 원한다. 초기 아이디어에는 소녀, 아기 고양이, 강아지, 리트리버 선택과 시스템 부하 반응, 광고 기반 해금이 포함됐으나, 제품 완성도를 위해 v1은 하나의 디테일한 소녀 캐릭터와 재미있는 애니메이션에 집중한다. 캐릭터 수가 하나인 v1에서는 잠금 캐릭터가 없으므로 실제 광고를 넣지 않는 것이 UX와 수익성 검증 모두에 합리적이다.
+사용자는 macOS 데스크톱에 띄워 두는 귀여운 2D 아바타를 원한다. v1은 메뉴바에 매달려 그네를 타는 기본 소녀, 메뉴바를 달리는 고양이, 달리기와 다리 흔들기 애니메이션을 가진 무료 소년을 제공한다. 캐릭터 품질을 높이기 위해 절차적 코드 드로잉에서 스프라이트 아틀라스로 전환하며, 이후 추가 캐릭터의 광고 잠금 정책은 JSON으로 설정한다.
 
 ### Objective
 Codex가 재현 가능한 단계로 제품 사양, 캐릭터 시각 명세, C++ 코어, macOS 셸, 검증과 배포 준비를 수행하도록 구현 경계와 검증 기준을 정의한다.
 
 ### Scope
-- Included: macOS 13+, 메뉴바 앱, 투명 무테 창, 코드 기반 단일 소녀 캐릭터, 상태 머신, 포인터 상호작용, 설정 저장, 성능/시각 회귀 테스트, v2 확장 인터페이스
-- Excluded: v1 실광고, 다중 캐릭터, 시스템 모니터링, Windows/Linux 패키징, 서버
+- Included: macOS 13+, 메뉴바 앱, 투명 무테 창, Cocos2d-x 스프라이트 렌더링, 3개 캐릭터 카탈로그, 공통 감정/행동 상태, 언어 설정, 보상 잠금 개발 설정, 위치 저장
+- Excluded: v1 운영 광고, 시스템 리소스 반응, Windows/Linux 배포 패키지, 서버
 
 ### Inputs
 | Item | Format | Source | Notes |
 |---|---|---|---|
 | 제품 요구사항 | md | user | 본 설계서와 후속 승인 사항 |
 | 캐릭터 아트 디렉션 | md/json | user + design review | 색상, 비율, 표정, 의상, 금지 요소 |
-| 캐릭터 드로잉 정의 | C++/json | repository | 벡터 경로와 파라미터, 래스터 캐릭터 에셋 금지 |
+| 캐릭터 스프라이트 | PNG atlas + JSON | repository | 투명 배경, 동일 프레임 크기와 피벗 규칙 |
 | 공통 감정 스키마 | json schema | repository | 모든 캐릭터가 구현해야 하는 감정 ID와 의미 |
 | 행동 카탈로그 | json | repository | 감정별 행동, 지속 시간, 전이, 가중치, 재생 조건 |
 | 캐릭터 성격 프로필 | json | repository | 성향, 감정 민감도, 표현 매핑, 전용 감정 |
@@ -61,10 +73,10 @@ Codex가 재현 가능한 단계로 제품 사양, 캐릭터 시각 명세, C++ 
 | 패키지 | dmg/pkg/app | `dist/` | 서명·공증 대상 |
 
 ### Constraints
-- 권장 구조는 **Swift/AppKit + C++20/Skia**다. AppKit은 투명 무테 `NSPanel`, 메뉴바, 다중 모니터와 macOS 생명주기를 담당하고, C++ 코어는 Skia 기반 렌더링과 행동 상태를 담당한다.
+- 확정 구조는 **Swift/AppKit 네이티브 셸 + Objective-C++ C ABI 브리지 + C++17/Cocos2d-x v4 캐릭터 런타임**이다. AppKit은 `NSPanel`, 메뉴바, 다중 모니터, 설정과 생명주기를 담당하고 Cocos2d-x는 스프라이트/애니메이션만 담당한다.
 - SwiftUI는 설정 창처럼 표준 UI에만 사용하며 데스크톱 캐릭터 창의 핵심 제어는 AppKit으로 구현한다.
 - C++ 코어는 Cocoa 타입을 포함하지 않는다. Swift와의 경계는 좁은 C ABI 또는 Objective-C++ 어댑터로 유지한다.
-- 코드 기반 고디테일은 “모든 점을 소스에 하드코딩”하는 뜻이 아니라, 저장소 내 벡터 경로/파라미터와 절차적 드로잉 명령으로 재현 가능해야 한다. 외부 바이너리 캐릭터 원화는 사용하지 않는다.
+- 스프라이트가 누락되거나 매니페스트 검증에 실패하면 해당 캐릭터 선택을 막고 네이티브 오류 플레이스홀더를 표시한다. 코드 드로잉은 마이그레이션 기간의 개발 fallback으로만 남기고 출시 렌더 경로에서는 사용하지 않는다.
 - v1 최소 지원은 macOS 13으로 가정한다. Intel과 Apple Silicon universal binary 여부는 첫 배포 전 결정하되 코어는 양쪽 빌드를 막지 않아야 한다.
 - 클릭 통과 모드와 상호작용 모드를 명확히 구분해 다른 앱 사용을 방해하지 않는다. 앱은 Accessibility 권한 없이 기본 기능을 수행해야 한다.
 - 네트워크, 광고 ID, 추적 권한은 v1에 넣지 않는다. v2 광고 모듈은 선택적 어댑터로 격리한다.

@@ -28,12 +28,60 @@ final class EmotionEngineTests: XCTestCase {
         XCTAssertEqual(engine.snapshot.emotion, .sleepy)
     }
 
-    func testGirlIsDefaultFreeCharacterAndBoyRequiresReward() {
+    func testGirlAndBoyAreUnlockedFromJSON() {
         XCTAssertEqual(CharacterDefinition.all.first, .girl)
         XCTAssertEqual(CharacterDefinition.girl.accessPolicy, .free)
-        XCTAssertEqual(CharacterDefinition.boy.accessPolicy, .rewarded)
+        XCTAssertFalse(CharacterDefinition.girl.locked)
+        XCTAssertEqual(CharacterDefinition.boy.accessPolicy, .free)
+        XCTAssertFalse(CharacterDefinition.boy.locked)
         XCTAssertEqual(CharacterDefinition.cat.accessPolicy, .free)
-        XCTAssertEqual(CharacterDefinition.all.count, 3)
+        XCTAssertEqual(CharacterDefinition.all.count, 4)
+    }
+
+    func testJSONDefinesAnimatedSpritesReactionsAndDialogue() {
+        XCTAssertEqual(CharacterDefinition.girl.animations["swing"]?.frames, [1])
+        XCTAssertEqual(CharacterDefinition.girl.animations["running"]?.frames.count, 8)
+        XCTAssertEqual(CharacterDefinition.boy.animations["idle"]?.frames, [9, 10])
+        XCTAssertEqual(CharacterDefinition.boy.animations["idle"]?.fps, 7)
+        XCTAssertEqual(CharacterDefinition.boy.animations["running"]?.frames, [0, 1, 2, 4, 5, 6])
+        XCTAssertEqual(CharacterDefinition.boy.animations["running"]?.bottomInsetPixels, 28)
+        XCTAssertEqual(CharacterDefinition.boy.animations["lyingLegKick"]?.frames, [9, 10])
+        XCTAssertEqual(CharacterDefinition.boy.screenMovement.runningSpeed, 1.8)
+        XCTAssertEqual(CharacterDefinition.boy.runningBottomPadding, 0.18)
+        XCTAssertEqual(CharacterDefinition.cat.screenMovement.runningSpeed, 0)
+        XCTAssertTrue(CharacterDefinition.girl.reactions.contains(.curious))
+        XCTAssertFalse(CharacterDefinition.boy.dialogues.isEmpty)
+        XCTAssertEqual(Set(CharacterDefinition.cat.animations["idle"]?.frames ?? []), Set(0...7))
+        XCTAssertEqual(CharacterDefinition.cat.animations["idle"]?.frames.count, 40)
+        XCTAssertEqual(CharacterDefinition.cat.animations["running"]?.frames.count, 8)
+        XCTAssertEqual(Set(CharacterDefinition.dog.animations["idle"]?.frames ?? []), Set(0...7))
+        XCTAssertEqual(CharacterDefinition.dog.animations["idle"]?.frames.count, 40)
+        XCTAssertEqual(CharacterDefinition.dog.animations["running"]?.frames.count, 8)
+    }
+
+    func testAutomaticTicksDoNotShowMessages() {
+        let engine = EmotionEngine(character: CharacterDefinition.cat, now: 0)
+        XCTAssertNil(engine.snapshot.message)
+        engine.handle(.tick(30))
+        XCTAssertNil(engine.snapshot.message)
+        engine.handle(.clicked, now: 31)
+        XCTAssertNotNil(engine.snapshot.message)
+    }
+
+    func testClickDialogueUsesTimeAndSituationCandidates() {
+        let engine = EmotionEngine(character: CharacterDefinition.girl, now: 0)
+        var components = DateComponents()
+        components.calendar = Calendar(identifier: .gregorian)
+        components.timeZone = Calendar.current.timeZone
+        components.year = 2026
+        components.month = 8
+        components.day = 29
+        components.hour = 8
+        let morning = components.date!
+        let message = engine.randomClickDialogue(date: morning)
+        let allowedKeys = ["clicked", "time.morning", "idle", "action.swing"]
+        let allowed = allowedKeys.flatMap { CharacterDefinition.girl.dialogues[$0] ?? [] }
+        XCTAssertTrue(allowed.contains(message))
     }
 
     func testUnsupportedSystemLanguageFallsBackToEsperanto() {

@@ -2,7 +2,8 @@ import Foundation
 
 final class EmotionEngine {
     private(set) var snapshot: AvatarSnapshot
-    let personality: PersonalityProfile
+    private(set) var personality: PersonalityProfile
+    private var dialogues: [String: [String]]
     private var previousEmotion: Emotion = .idle
     private var nextBlinkAt: TimeInterval
     private var messageUntil: TimeInterval = 0
@@ -10,8 +11,9 @@ final class EmotionEngine {
     private let behaviorEpoch: TimeInterval
     private var lockedPreviewAction: AvatarAction?
 
-    init(personality: PersonalityProfile = PersonalityProfile(), now: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+    init(personality: PersonalityProfile = PersonalityProfile(), dialogues: [String: [String]] = [:], now: TimeInterval = ProcessInfo.processInfo.systemUptime) {
         self.personality = personality
+        self.dialogues = dialogues
         behaviorEpoch = now
         snapshot = AvatarSnapshot(
             emotion: .idle,
@@ -23,40 +25,51 @@ final class EmotionEngine {
             bounce: 0,
             wave: 0,
             isDragging: false,
-            message: "안녕! 나는 토리야",
+            message: nil,
             action: .standing,
             actionPhase: 0
         )
         nextBlinkAt = now + 2.4
-        messageUntil = now + 3.2
+        messageUntil = 0
+    }
+
+    convenience init(character: CharacterDefinition, now: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+        self.init(personality: character.personality, dialogues: character.dialogues, now: now)
+    }
+
+    func configure(character: CharacterDefinition) {
+        personality = character.personality
+        dialogues = character.dialogues
+        snapshot.message = nil
+        messageUntil = 0
     }
 
     func handle(_ event: AvatarEvent, now: TimeInterval = ProcessInfo.processInfo.systemUptime) {
         switch event {
         case .pointerEntered:
             snapshot.lastInteractionAt = now
-            transition(to: .curious, now: now, message: "뭐 하고 있어?")
+            transition(to: .curious, now: now)
         case .pointerExited:
             snapshot.lookX = 0
             snapshot.lookY = 0
         case .clicked:
             snapshot.lastInteractionAt = now
             if snapshot.emotion == .upset {
-                transition(to: .happy, now: now, message: "헤헤, 괜찮아!")
+                transition(to: .happy, now: now, message: randomClickDialogue(date: Date(), fallback: "헤헤, 괜찮아!"))
             } else {
-                transition(to: .surprised, now: now, message: "앗!")
+                transition(to: .surprised, now: now, message: randomClickDialogue(date: Date(), fallback: "앗!"))
             }
         case .doubleClicked:
             snapshot.lastInteractionAt = now
-            transition(to: .amused, now: now, message: "재밌다!")
+            transition(to: .amused, now: now, message: randomClickDialogue(date: Date(), fallback: "😊"))
         case .dragStarted:
             snapshot.lastInteractionAt = now
             snapshot.isDragging = true
-            transition(to: .surprised, now: now, message: "어디 가는 거야?")
+            transition(to: .surprised, now: now)
         case .dragEnded:
             snapshot.lastInteractionAt = now
             snapshot.isDragging = false
-            transition(to: .happy, now: now, message: "여기가 좋아!")
+            transition(to: .happy, now: now)
         case let .tick(time):
             update(at: time)
         }
@@ -71,8 +84,8 @@ final class EmotionEngine {
         snapshot.emotion = emotion
         snapshot.emotionStartedAt = now
         snapshot.lastInteractionAt = now
-        snapshot.message = emotion.koreanName
-        messageUntil = now + 2.2
+        snapshot.message = nil
+        messageUntil = 0
     }
 
     func lockEmotionForPreview(_ emotion: Emotion, now: TimeInterval = ProcessInfo.processInfo.systemUptime) {
@@ -84,7 +97,7 @@ final class EmotionEngine {
         lockedPreviewAction = action
         snapshot.action = action
         snapshot.actionPhase = 0
-        snapshot.message = action.koreanName
+        snapshot.message = nil
     }
 
     private func update(at now: TimeInterval) {
@@ -124,12 +137,12 @@ final class EmotionEngine {
         case .upset where age > 4.0:
             transition(to: .idle, now: now)
         case .bored where quiet > 22:
-            transition(to: .sleepy, now: now, message: "조금 졸려...")
+            transition(to: .sleepy, now: now)
         case .sleepy:
             break
         default:
             if quiet > 12 / max(0.5, 1.25 - personality.patience), snapshot.emotion == .idle {
-                transition(to: .bored, now: now, message: "심심해~")
+                transition(to: .bored, now: now)
             }
         }
     }
@@ -166,5 +179,27 @@ final class EmotionEngine {
             snapshot.message = message
             messageUntil = now + 2.2
         }
+    }
+
+    private func dialogue(for emotion: Emotion, fallback: String) -> String {
+        dialogues[emotion.rawValue]?.randomElement() ?? fallback
+    }
+
+    func randomClickDialogue(date: Date, fallback: String = "안녕!") -> String {
+        let hour = Calendar.current.component(.hour, from: date)
+        let timeKey: String
+        switch hour {
+        case 5..<12: timeKey = "time.morning"
+        case 12..<18: timeKey = "time.afternoon"
+        case 18..<22: timeKey = "time.evening"
+        default: timeKey = "time.night"
+        }
+
+        var keys = ["clicked", timeKey, "emotion.\(snapshot.emotion.rawValue)", "action.\(snapshot.action.rawValue)"]
+        if snapshot.action != .running, dialogues["action.swing"] != nil {
+            keys.append("action.swing")
+        }
+        let candidates = keys.flatMap { dialogues[$0] ?? [] }
+        return candidates.randomElement() ?? dialogue(for: snapshot.emotion, fallback: fallback)
     }
 }

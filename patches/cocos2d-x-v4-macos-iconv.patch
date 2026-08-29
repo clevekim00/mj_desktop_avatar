@@ -1,0 +1,43 @@
+diff --git a/cocos/2d/CCFontAtlas.cpp b/cocos/2d/CCFontAtlas.cpp
+--- a/cocos/2d/CCFontAtlas.cpp
++++ b/cocos/2d/CCFontAtlas.cpp
+@@ -129,7 +129,7 @@ FontAtlas::~FontAtlas()
+ #if CC_TARGET_PLATFORM == CC_PLATFORM_MAC
+     if (_iconv)
+     {
+-        iconv_close(_iconv);
++        iconv_close((iconv_t)_iconv);
+         _iconv = nullptr;
+     }
+ #endif
+@@ -262,7 +262,7 @@ bool FontAtlas::prepareLetterDefinitions(const std::u32string& utf32String)
+             char* pout = (char*)gbkCodes;
+             size_t outLen = sizeof(gbkCodes);
+ 
+-            iconv(_iconv, (char**)&pin, &inLen, &pout, &outLen);
++            iconv((iconv_t)_iconv, (char**)&pin, &inLen, &pout, &outLen);
+             gbkCode = gbkCodes[0] << 8 | gbkCodes[1];
+         }
+ #endif
+diff --git a/cocos/CMakeLists.txt b/cocos/CMakeLists.txt
+--- a/cocos/CMakeLists.txt
++++ b/cocos/CMakeLists.txt
+@@ -148,7 +148,7 @@ if(XCODE OR VS)
+     cocos_mark_code_files("cocos2d")
+ endif()
+ 
+-if(${CMAKE_VERSION} VERSION_GREATER "3.16.0")
++if(${CMAKE_VERSION} VERSION_GREATER "3.16.0" AND NOT COCOS2DX_DISABLE_PCH)
+     message("CMake 3.16 target_precompile_headers")
+     target_precompile_headers(cocos2d PRIVATE
+        "$<$<COMPILE_LANGUAGE:CXX>:cocos2d.h>")
+diff --git a/cocos/audio/apple/AudioCache.h b/cocos/audio/apple/AudioCache.h
+--- a/cocos/audio/apple/AudioCache.h
++++ b/cocos/audio/apple/AudioCache.h
+@@ -28,6 +28,7 @@
+ #import <OpenAL/al.h>
+ 
+ #include <string>
++#include <functional>
+ #include <mutex>
+ #include <vector>

@@ -5,12 +5,44 @@ final class AvatarPanel: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 
+final class SpeechBubbleView: NSView {
+    override var isOpaque: Bool { false }
+
+    override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        let body = NSBezierPath(roundedRect: NSRect(x: 1, y: 1, width: bounds.width - 2, height: bounds.height - 10), xRadius: 14, yRadius: 14)
+        NSColor.windowBackgroundColor.withAlphaComponent(0.97).setFill()
+        body.fill()
+        NSColor.separatorColor.setStroke()
+        body.lineWidth = 1
+        body.stroke()
+
+        let tail = NSBezierPath()
+        tail.move(to: NSPoint(x: bounds.midX - 9, y: bounds.height - 10))
+        tail.line(to: NSPoint(x: bounds.midX, y: bounds.height - 1))
+        tail.line(to: NSPoint(x: bounds.midX + 9, y: bounds.height - 10))
+        tail.close()
+        NSColor.windowBackgroundColor.withAlphaComponent(0.97).setFill()
+        tail.fill()
+    }
+}
+
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var panel: AvatarPanel!
     private var avatarView: AvatarView!
+    private var speechPanel: AvatarPanel!
+    private var speechLabel: NSTextField!
     private var statusItem: NSStatusItem!
     private var settingsWindowController: SettingsWindowController?
     private let defaults = UserDefaults.standard
+    private let baseAvatarSize = NSSize(width: 110, height: 145)
+    private var characterScale: Double {
+        get {
+            guard defaults.object(forKey: "characterScale") != nil else { return 1.0 }
+            return min(1.0, max(0.1, defaults.double(forKey: "characterScale")))
+        }
+        set { defaults.set(min(1.0, max(0.1, newValue)), forKey: "characterScale") }
+    }
     private var currentLanguage: AppLanguage {
         get {
             guard let raw = defaults.string(forKey: "appLanguage"), let saved = AppLanguage(rawValue: raw) else { return AppLanguage.system }
@@ -25,9 +57,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private var unlockedCharacterIDs: Set<String> {
-        var result: Set<String> = [CharacterDefinition.girl.id, CharacterDefinition.cat.id]
-        if defaults.double(forKey: "boy.unlockUntil") > Date().timeIntervalSince1970 {
-            result.insert(CharacterDefinition.boy.id)
+        var result = Set(CharacterDefinition.all.filter { !$0.locked || $0.accessPolicy == .free }.map(\.id))
+        for character in CharacterDefinition.all where character.accessPolicy == .rewarded {
+            if defaults.double(forKey: "\(character.id).unlockUntil") > Date().timeIntervalSince1970 {
+                result.insert(character.id)
+            }
         }
         return result
     }
@@ -36,6 +70,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         L10n.language = currentLanguage
         NSApp.setActivationPolicy(.accessory)
         createPanel()
+        createSpeechPanel()
         createStatusMenu()
         panel.orderFrontRegardless()
         print("AVATAR_WINDOW_ID=\(panel.windowNumber)")
@@ -49,7 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func createPanel() {
-        let size = NSSize(width: 110, height: 145)
+        let size = NSSize(width: baseAvatarSize.width * characterScale, height: baseAvatarSize.height * characterScale)
         let origin = restoredOrigin(for: size)
         panel = AvatarPanel(
             contentRect: NSRect(origin: origin, size: size),
@@ -65,9 +100,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.isMovableByWindowBackground = false
         panel.hidesOnDeactivate = false
 
-        avatarView = AvatarView(engine: EmotionEngine(personality: CharacterDefinition.girl.personality))
+        avatarView = AvatarView(engine: EmotionEngine(character: CharacterDefinition.girl))
         if CharacterDefinition.all.contains(where: { $0.id == selectedCharacterID }), unlockedCharacterIDs.contains(selectedCharacterID) {
             avatarView.characterID = selectedCharacterID
+            if let character = CharacterCatalog.shared.character(id: selectedCharacterID) {
+                avatarView.engine.configure(character: character)
+            }
         } else {
             selectedCharacterID = CharacterDefinition.girl.id
             avatarView.characterID = CharacterDefinition.girl.id
@@ -90,10 +128,56 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             frame.origin.x += delta.x
             frame.origin.y += delta.y
             self.panel.setFrameOrigin(frame.origin)
+            self.positionSpeechPanel()
         }
         avatarView.onDragEnded = { [weak self] in self?.savePosition() }
         avatarView.onAutonomousMove = { [weak self] speed in self?.moveAutonomously(speed: speed) }
+        avatarView.onMessageChanged = { [weak self] message in self?.showSpeech(message) }
         panel.contentView = avatarView
+    }
+
+    private func createSpeechPanel() {
+        speechPanel = AvatarPanel(
+            contentRect: NSRect(x: 0, y: 0, width: 240, height: 58),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        speechPanel.isOpaque = false
+        speechPanel.backgroundColor = .clear
+        speechPanel.hasShadow = true
+        speechPanel.level = .statusBar
+        speechPanel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
+        speechPanel.hidesOnDeactivate = false
+
+        let background = SpeechBubbleView(frame: speechPanel.contentView!.bounds)
+
+        speechLabel = NSTextField(wrappingLabelWithString: "")
+        speechLabel.font = .systemFont(ofSize: 24, weight: .medium)
+        speechLabel.alignment = .center
+        speechLabel.maximumNumberOfLines = 2
+        speechLabel.frame = NSRect(x: 12, y: 4, width: 216, height: 42)
+        background.addSubview(speechLabel)
+        speechPanel.contentView = background
+        positionSpeechPanel()
+    }
+
+    private func showSpeech(_ message: String?) {
+        guard let message, !message.isEmpty else {
+            speechPanel.orderOut(nil)
+            return
+        }
+        speechLabel.stringValue = message
+        positionSpeechPanel()
+        speechPanel.orderFrontRegardless()
+    }
+
+    private func positionSpeechPanel() {
+        guard speechPanel != nil, panel != nil else { return }
+        speechPanel.setFrameOrigin(NSPoint(
+            x: panel.frame.midX - speechPanel.frame.width / 2,
+            y: panel.frame.minY - speechPanel.frame.height - 6
+        ))
     }
 
     private func createStatusMenu() {
@@ -102,12 +186,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         statusItem.button?.image = NSImage(systemSymbolName: "face.smiling.inverse", accessibilityDescription: L10n.text("appTitle"))
         let menu = NSMenu()
-        let characterName: String
-        switch selectedCharacterID {
-        case CharacterDefinition.girl.id: characterName = L10n.text("momo")
-        case CharacterDefinition.cat.id: characterName = L10n.text("mimi")
-        default: characterName = L10n.text("tori")
-        }
+        let characterName = CharacterCatalog.shared.character(id: selectedCharacterID)?.displayName ?? CharacterDefinition.girl.displayName
         let title = NSMenuItem(title: "\(characterName) · \(L10n.text("appTitle"))", action: nil, keyEquivalent: "")
         title.isEnabled = false
         menu.addItem(title)
@@ -157,20 +236,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let x = screen.visibleFrame.midX - panel.frame.width / 2
         let y = screen.visibleFrame.maxY - panel.frame.height + 12
         panel.setFrameOrigin(NSPoint(x: x, y: y))
+        positionSpeechPanel()
         savePosition()
     }
 
     @objc private func openSettings() {
         NSApp.setActivationPolicy(.regular)
         if settingsWindowController == nil {
-            let controller = SettingsWindowController(selectedCharacterID: selectedCharacterID, unlockedCharacterIDs: unlockedCharacterIDs, currentLanguage: currentLanguage)
+            let controller = SettingsWindowController(selectedCharacterID: selectedCharacterID, unlockedCharacterIDs: unlockedCharacterIDs, currentLanguage: currentLanguage, sizeScale: characterScale)
             controller.onCharacterSelected = { [weak self] id in self?.selectCharacter(id) }
             controller.onRewardRequested = { [weak self] id in self?.simulateRewardedAd(for: id) }
             controller.onLanguageSelected = { [weak self] language in self?.selectLanguage(language) }
+            controller.onSizeChanged = { [weak self] scale in self?.applyCharacterScale(scale) }
             controller.onClose = { NSApp.setActivationPolicy(.accessory) }
             settingsWindowController = controller
         }
-        settingsWindowController?.update(selectedCharacterID: selectedCharacterID, unlockedCharacterIDs: unlockedCharacterIDs, currentLanguage: currentLanguage)
+        settingsWindowController?.update(selectedCharacterID: selectedCharacterID, unlockedCharacterIDs: unlockedCharacterIDs, currentLanguage: currentLanguage, sizeScale: characterScale)
         NSApp.activate(ignoringOtherApps: true)
         settingsWindowController?.showWindow(nil)
         settingsWindowController?.window?.makeKeyAndOrderFront(nil)
@@ -200,23 +281,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func quit() { NSApp.terminate(nil) }
 
     private func selectCharacter(_ id: String) {
-        guard unlockedCharacterIDs.contains(id) else { return }
+        guard unlockedCharacterIDs.contains(id), let character = CharacterCatalog.shared.character(id: id) else { return }
         selectedCharacterID = id
         avatarView.characterID = id
+        avatarView.engine.configure(character: character)
         createStatusMenu()
-        settingsWindowController?.update(selectedCharacterID: id, unlockedCharacterIDs: unlockedCharacterIDs, currentLanguage: currentLanguage)
+        settingsWindowController?.update(selectedCharacterID: id, unlockedCharacterIDs: unlockedCharacterIDs, currentLanguage: currentLanguage, sizeScale: characterScale)
         panel.orderFrontRegardless()
     }
 
     private func simulateRewardedAd(for id: String) {
-        guard id == CharacterDefinition.boy.id else { return }
+        guard let character = CharacterCatalog.shared.character(id: id), character.accessPolicy == .rewarded else { return }
         let alert = NSAlert()
         alert.messageText = L10n.text("rewarded")
         alert.informativeText = L10n.text("unlock24")
         alert.addButton(withTitle: "OK")
         alert.runModal()
-        defaults.set(Date().addingTimeInterval(24 * 60 * 60).timeIntervalSince1970, forKey: "boy.unlockUntil")
-        settingsWindowController?.update(selectedCharacterID: selectedCharacterID, unlockedCharacterIDs: unlockedCharacterIDs, currentLanguage: currentLanguage)
+        defaults.set(Date().addingTimeInterval(24 * 60 * 60).timeIntervalSince1970, forKey: "\(id).unlockUntil")
+        settingsWindowController?.update(selectedCharacterID: selectedCharacterID, unlockedCharacterIDs: unlockedCharacterIDs, currentLanguage: currentLanguage, sizeScale: characterScale)
     }
 
     private func selectLanguage(_ language: AppLanguage) {
@@ -224,7 +306,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         L10n.language = language
         createStatusMenu()
         settingsWindowController?.window?.title = L10n.text("settings")
-        settingsWindowController?.update(selectedCharacterID: selectedCharacterID, unlockedCharacterIDs: unlockedCharacterIDs, currentLanguage: language)
+        settingsWindowController?.update(selectedCharacterID: selectedCharacterID, unlockedCharacterIDs: unlockedCharacterIDs, currentLanguage: language, sizeScale: characterScale)
+    }
+
+    private func applyCharacterScale(_ scale: Double) {
+        characterScale = scale
+        let oldFrame = panel.frame
+        let size = NSSize(width: baseAvatarSize.width * characterScale, height: baseAvatarSize.height * characterScale)
+        let origin = NSPoint(x: oldFrame.midX - size.width / 2, y: oldFrame.maxY - size.height)
+        panel.setFrame(NSRect(origin: origin, size: size), display: true, animate: false)
+        positionSpeechPanel()
+        avatarView.needsDisplay = true
+        savePosition()
     }
 
     private func savePosition() {
@@ -236,7 +329,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard !avatarView.engine.snapshot.isDragging, let screen = panel.screen ?? NSScreen.main else { return }
         var frame = panel.frame
         let direction: CGFloat = avatarView.facingRight ? 1 : -1
-        frame.origin.x += speed * direction
+        frame.origin.x += speed * characterScale * direction
         frame.origin.y = screen.visibleFrame.maxY - frame.height + 12
         if frame.maxX >= screen.visibleFrame.maxX {
             frame.origin.x = screen.visibleFrame.maxX - frame.width
@@ -246,6 +339,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             avatarView.facingRight = true
         }
         panel.setFrameOrigin(frame.origin)
+        positionSpeechPanel()
     }
 
     private func restoredOrigin(for size: NSSize) -> NSPoint {
