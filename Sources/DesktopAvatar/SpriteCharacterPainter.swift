@@ -68,9 +68,9 @@ enum SpriteCharacterPainter {
             : character.bottomPadding
         let minimumY = bounds.minY + bounds.height * CGFloat(max(0, padding))
         let availableWidth = bounds.width * 0.98 * renderScale
-        let scaledHeight = bounds.height * 0.94 * renderScale
-        let heightAboveFloor = max(1, bounds.maxY - minimumY - bounds.height * 0.025)
-        let availableHeight = min(scaledHeight, heightAboveFloor)
+        // Floor padding controls position only. Including it in the available
+        // height made a larger padding shrink the whole character.
+        let availableHeight = bounds.height * 0.94 * renderScale
         let targetWidth: CGFloat
         let targetHeight: CGFloat
         if aspect > availableWidth / availableHeight {

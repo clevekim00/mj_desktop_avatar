@@ -57,7 +57,7 @@ AVATAR_PREVIEW_CHARACTER=cat01 AVATAR_PREVIEW_ACTION=running swift run DesktopAv
 - `backgroundMode`: 실제 투명 PNG는 `transparent`, 흰색/체크 배경 제거는 `whiteKey`
 - `renderScale`: 캐릭터 시트 렌더 배율입니다. `1.0`이 기본이며 토리는 발이 창에 닿지 않도록 `0.90`을 사용합니다.
 - `bottomPadding`: 창 높이에 대한 아래쪽 여백 비율입니다. 토리의 `0.09`는 창 높이의 9%를 바닥 여백으로 둡니다.
-- `runningBottomPadding`: 걷기·달리기에만 적용되는 별도 바닥 여백입니다. 토리는 `0.18`로 발을 바닥선에서 확실히 띄웁니다.
+- `runningBottomPadding`: 걷기·달리기에만 적용되는 창 높이 기준 위치 여백입니다. 캐릭터 크기에는 영향을 주지 않고 위로 이동만 합니다. 토리는 `0.22`를 사용합니다.
 - 애니메이션의 `bottomInsetPixels`: 정규화된 스프라이트 캔버스 안에서 실제 캐릭터 픽셀 아래에 두는 고정 여백입니다. 접지 자세의 발끝이 작업바나 화면 경계에 가려질 때 사용합니다. 토리의 `running`은 모든 달리기 프레임에 동일하게 `28`픽셀을 적용하므로 위아래 흔들림 없이 발 전체가 보입니다. 생략하면 `8`픽셀입니다.
 - `screenMovement`: 걷기·달리기 중 데스크톱 창이 이동하는 속도입니다. `0.0`이면 제자리 애니메이션만 재생합니다.
 - `reactions`: 지원 감정 목록
@@ -104,7 +104,7 @@ swift run DesktopAvatar
 ```json
 "renderScale": 0.90,
 "bottomPadding": 0.09,
-"runningBottomPadding": 0.18
+"runningBottomPadding": 0.22
 ```
 
-idle에서 발이나 몸이 가려지면 `renderScale`을 조금 낮추거나 `bottomPadding`을 높입니다. 달릴 때만 바닥에 묻혀 보이면 `runningBottomPadding`을 높입니다. 렌더러는 남은 높이에 맞춰 자동 축소하므로 머리가 창 위로 잘리지 않습니다. `renderScale`은 0.05, 여백은 0.01 단위로 조절하는 것이 안전합니다.
+idle에서 발이나 몸이 가려지면 `bottomPadding`을 높입니다. 달릴 때만 바닥에 묻혀 보이면 `runningBottomPadding`을 높입니다. 두 여백은 위치만 바꾸며 캐릭터 크기는 `renderScale`로만 조절합니다. `renderScale`은 0.05, 여백은 0.01 단위로 조절하는 것이 안전합니다. 여백을 지나치게 높여 머리가 창 위에 닿으면 값을 조금 낮춥니다.

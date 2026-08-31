@@ -47,7 +47,7 @@ final class EmotionEngineTests: XCTestCase {
         XCTAssertEqual(CharacterDefinition.boy.animations["running"]?.bottomInsetPixels, 28)
         XCTAssertEqual(CharacterDefinition.boy.animations["lyingLegKick"]?.frames, [9, 10])
         XCTAssertEqual(CharacterDefinition.boy.screenMovement.runningSpeed, 1.8)
-        XCTAssertEqual(CharacterDefinition.boy.runningBottomPadding, 0.18)
+        XCTAssertEqual(CharacterDefinition.boy.runningBottomPadding, 0.22)
         XCTAssertEqual(CharacterDefinition.cat.screenMovement.runningSpeed, 0)
         XCTAssertTrue(CharacterDefinition.girl.reactions.contains(.curious))
         XCTAssertFalse(CharacterDefinition.boy.dialogues.isEmpty)

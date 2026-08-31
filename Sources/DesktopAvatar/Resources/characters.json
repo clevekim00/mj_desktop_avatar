@@ -48,7 +48,7 @@
       "backgroundMode": "transparent",
       "renderScale": 0.90,
       "bottomPadding": 0.09,
-      "runningBottomPadding": 0.18,
+      "runningBottomPadding": 0.22,
       "screenMovement": { "walkingSpeed": 0.7, "runningSpeed": 1.8 },
       "reactions": ["idle", "bored", "curious", "amused", "happy", "sleepy", "surprised", "upset"],
       "animations": {
