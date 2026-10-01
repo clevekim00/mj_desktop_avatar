@@ -1,5 +1,5 @@
 # Desktop Avatar Toy Codex Automation Blueprint
-> Created: 2026-08-27 · Updated: 2026-08-28
+> Created: 2026-08-27 · Updated: 2026-09-30
 > Purpose: Codex implementation blueprint
 
 > **v1.0 current decision:** 이 문서의 과거 코드 드로잉/Skia/단일 캐릭터 가정보다 본 결정이 우선한다. 플랫폼 창과 설정은 OS 네이티브 셸이 담당하고, 캐릭터 렌더링은 Cocos2d-x v4 및 PNG 스프라이트 아틀라스로 구현한다. macOS가 첫 배포 대상이며 같은 C++ 런타임과 에셋을 Windows/Linux에서 재사용한다.
@@ -31,7 +31,7 @@ macOS 메뉴바에 매달리거나 그 위를 달리는 2D 캐릭터가 자연�
 ### Out of Scope
 - v1의 CPU/메모리 사용량 감지 및 부하 반응 애니메이션
 - 실제 운영 광고 송출과 결제
-- 음성 대화, 생성형 AI, 카메라/마이크 사용, 클라우드 계정
+- 음성 대화, 카메라/마이크 사용, 클라우드 계정, LLM의 파일·명령·외부 도구 실행. 로컬 오픈 웨이트 모델을 이용한 텍스트 대화는 v1.2 범위로 별도 정의한다.
 - Live2D, Spine 및 3D 캐릭터
 - v1에서 Windows/Linux 실행 파일 출시
 - 물리적으로 정확한 전신 시뮬레이션과 복잡한 게임 기능
@@ -46,7 +46,7 @@ Codex가 재현 가능한 단계로 제품 사양, 캐릭터 시각 명세, C++ 
 
 ### Scope
 - Included: macOS 13+, 메뉴바 앱, 투명 무테 창, Cocos2d-x 스프라이트 렌더링, 3개 캐릭터 카탈로그, 공통 감정/행동 상태, 언어 설정, 보상 잠금 개발 설정, 위치 저장
-- Excluded: v1 운영 광고, 시스템 리소스 반응, Windows/Linux 배포 패키지, 서버
+- Excluded: v1 운영 광고, 시스템 리소스 반응, Windows/Linux 배포 패키지, 원격 대화 서버. v1.2 대화 기능은 loopback 전용 `mj_llm_wapper` 로컬 사이드카만 사용한다.
 
 ### Inputs
 | Item | Format | Source | Notes |
@@ -61,6 +61,8 @@ Codex가 재현 가능한 단계로 제품 사양, 캐릭터 시각 명세, C++ 
 | 광고 환경 설정 | xcconfig/json/env | developer configuration | 개발·스테이징·운영별 공급자와 광고 단위 ID; 비밀값은 저장소 제외 |
 | 플랫폼 이벤트 | native API | macOS | 마우스, 화면, 절전/깨우기, 앱 생명주기 |
 | 사용자 설정 | json/preferences | local system | 위치, 음량, FPS, 자동 시작 |
+| 로컬 LLM 계약 | OpenAI-compatible HTTP/SSE | `mj_llm_wapper` | `127.0.0.1:3210`, Bearer token, `/v1/models`, `/v1/chat/completions` |
+| 대화 설정 | preferences/Keychain | local system | 선택 모델, 최근 12턴 정책, 외부 허브 사용 시 endpoint와 token |
 
 ### Outputs
 | Item | Format | Destination | Notes |
@@ -71,6 +73,7 @@ Codex가 재현 가능한 단계로 제품 사양, 캐릭터 시각 명세, C++ 
 | macOS 앱 | Swift/AppKit bundle | `platforms/macos/` | v1 배포 대상 |
 | 테스트 결과 | json/md/png | `output/` | 성능, 상태, 스냅샷 결과 |
 | 패키지 | dmg/pkg/app | `dist/` | 서명·공증 대상 |
+| 대화 이벤트 | platform-neutral DTO | Avatar Core | 듣기·생각·말하기·감정 반응·오류 상태와 허용된 제스처 |
 
 ### Constraints
 - 확정 구조는 **Swift/AppKit 네이티브 셸 + Objective-C++ C ABI 브리지 + C++17/Cocos2d-x v4 캐릭터 런타임**이다. AppKit은 `NSPanel`, 메뉴바, 다중 모니터, 설정과 생명주기를 담당하고 Cocos2d-x는 스프라이트/애니메이션만 담당한다.
@@ -86,6 +89,9 @@ Codex가 재현 가능한 단계로 제품 사양, 캐릭터 시각 명세, C++ 
 - 캐릭터의 수익화 방식은 소스 코드 분기가 아니라 검증 가능한 카탈로그의 `accessPolicy`로 설정한다. 개발 빌드는 반드시 공급자의 공식 테스트 광고 단위만 사용하며 운영 광고 단위 사용을 차단한다.
 - 광고 API 키·서버 검증 비밀값은 캐릭터 정의나 Git에 저장하지 않는다. 빌드 시 환경별 설정 또는 CI 비밀 저장소에서 주입한다.
 - 개인 데이터는 수집하지 않고 설정과 v1 상태는 로컬에 저장한다. 크래시 분석을 도입할 경우 명시적 개인정보 고지와 옵트아웃을 제공한다.
+- v1.2 대화는 `metadata.policy_profile=local_only`를 강제하고 `/v1/chat/completions`의 stateless 경로만 사용한다. 기본 모드에서 대화 원문을 디스크에 저장하거나 네트워크로 전송하지 않는다.
+- LLM 출력은 텍스트와 제한된 감정·제스처 힌트로만 취급한다. 파일 접근, 프로세스 실행, URL 열기, MCP/function/tool call, OS 자동화로 연결하지 않는다.
+- 로컬 허브는 loopback에만 바인딩하며 앱이 관리하는 사이드카 모드에서는 실행마다 32자 이상의 임시 Bearer token을 생성해 메모리로만 전달한다. 사용자가 외부 허브를 지정할 때만 token을 macOS Keychain에 저장한다.
 - 가정: 첫 캐릭터는 SD 비율의 성인 소녀이며 아동으로 오인될 성적 표현, 선정적 의상, 과도한 신체 강조를 금지한다.
 
 ### Terms
@@ -100,6 +106,9 @@ Codex가 재현 가능한 단계로 제품 사양, 캐릭터 시각 명세, C++ 
 | Personality Profile | 감정 전이 빈도와 행동 선택에 영향을 주는 캐릭터별 성향 값 |
 | Expression Map | 공통 감정을 캐릭터 고유의 얼굴·자세·효과·행동 후보로 변환하는 매핑 |
 | Reward Entitlement | 광고 보상 완료 후 만료 시각까지 부여되는 캐릭터 사용 권리 |
+| Local LLM Gateway | Ollama 등 엔진 차이를 숨기고 OpenAI-compatible 대화 API를 제공하는 `mj_llm_wapper` 프로세스 |
+| Conversation State | 채팅창과 추론 생명주기를 나타내는 `CLOSED`, `LISTENING`, `THINKING`, `SPEAKING`, `REACTING`, `ERROR` 상태 |
+| Dialogue Act | LLM 문장과 분리된 제한적 표현 힌트. 공통 감정과 허용된 대화 제스처만 가리키며 임의 애니메이션·도구 이름을 허용하지 않음 |
 
 ## 2. Workflow Definition
 
@@ -411,6 +420,11 @@ Linux: GTK/Qt shell ───────┘                         ├─ Char
                                                      ├─ Behavior Graph
                                                      ├─ Timeline/Physics-lite
                                                      └─ Entitlement Port (v2)
+
+macOS ConversationPanel ─ URLSession/SSE ─ LLMBridge protocol ─ `mj_llm_wapper`
+        │                                      │             ├─ `/api/models`
+        └─ normalized ConversationEvent ───────┘             ├─ `/v1/models`
+                                                              └─ `/v1/chat/completions`
 ```
 
 - **Render model:** head/body/hair/eyes/mouth/clothes/accessory를 계층화하고 각 파츠는 path, fill, stroke, gradient, clip, transform, z-index로 정의한다. 머리카락 흔들림과 호흡은 제한된 spring/bone 파라미터로 계산한다.
@@ -422,6 +436,7 @@ Linux: GTK/Qt shell ───────┘                         ├─ Char
 - **Window model:** 캐릭터의 실제 실루엣 hit region만 상호작용하며, 평상시 주변 투명 영역은 클릭을 통과시킨다. 메뉴바에서 전체 클릭 통과, 일시 정지, 숨기기, 종료를 제공한다.
 - **Power model:** 화면이 잠기거나 캐릭터가 가려지면 렌더를 중지하고, 움직임이 없을 때 프레임률을 낮춘다. 배터리 저전력 모드는 30 FPS로 전환한다.
 - **Persistence model:** 플랫폼 셸이 논리 좌표와 display ID를 저장하고, 코어에는 플랫폼 중립 설정 DTO만 전달한다.
+- **Conversation model (v1.2):** 네트워크와 SSE 해석은 플랫폼 셸의 `LLMBridge`가 담당한다. Avatar Core는 HTTP, token, 모델명을 모르며 `ConversationEvent`와 검증된 `DialogueAct`만 받아 결정적 감정·행동 전이를 수행한다. 기본 대화 기록은 메모리의 최근 12턴만 유지한다.
 - **Monetization model (v2):** 캐릭터 카탈로그의 `accessPolicy`가 `free`, `rewarded`, `purchase`, `disabled` 중 하나를 선언하고, `EntitlementProvider`가 `free`, `rewarded(until)`, `purchased` 사용 권리를 반환한다. 광고 SDK는 플랫폼 플러그인으로만 존재한다. 시스템 시계 조작 방지를 위해 온라인일 때 서버 서명 만료를 우선하고, 오프라인 grace period를 명시한다.
 
 ### Character Monetization Configuration
@@ -483,6 +498,7 @@ characters:
 |---|---|---|---|
 | v1.0 | 한 캐릭터 자체가 갖고 싶은 데스크톱 토이 | 소녀 1명, 8+ 행동, 클릭/드래그, 메뉴바/설정, macOS | 잔존 사용성·성능·안정성 검증 |
 | v1.1 | 반복 사용의 신선함 | 행동 빈도 조정, 소소한 이벤트, 접근성 개선 | 7일 반복 테스트에서 과도한 반복 없음 |
+| v1.2 | 로컬에서 사적인 캐릭터 대화 | `mj_llm_wapper` 연동, 스트리밍 텍스트 채팅, 최근 12턴, 대화 상태 애니메이션, 모델 선택 | 네트워크 유출 0건, 취소·오류 복구, 30분 대화 안정성 검증 |
 | v2.0 | 선택과 수집, 상황 반응 | 고양이/강아지/리트리버, 선택 UI, CPU/메모리 반응, 24시간 보상 해금 또는 StoreKit 영구 해금 | 광고 macOS 지원·정책·경제성 검증 |
 | v3.0 | 플랫폼 확장 | Windows 셸, 이후 Linux 셸 | 동일 Character DSL golden frames 및 행동 로그 통과 |
 
@@ -500,6 +516,8 @@ characters:
 
 감정 전이는 순수 C++ 규칙으로 결정하며 실행 중 LLM을 호출하지 않는다. 입력 이벤트, 경과 시간, 성격값, 최근 행동 이력을 받아 고정 시드에서 재현 가능한 결과를 내야 한다. 캐릭터를 추가할 때는 공통 8개 감정의 `ExpressionMap`과 fallback을 모두 제공해야 등록될 수 있다.
 
+대화 중에도 이 원칙을 유지한다. LLM이 반환한 감정은 명령이 아니라 `DialogueAct` 후보이며, 코어가 현재 감정·cooldown·캐릭터 지원 동작을 검증해 최종 상태를 선택한다. 알 수 없는 값, 누락, 파싱 실패는 `IDLE + talkNeutral`로 fallback한다.
+
 ### Monetization Decision Gate
 - v1은 무료 단일 캐릭터로 제품 재미, 1일/7일 재사용, 평균 세션, 성능을 먼저 검증한다.
 - v2에서 무료 기본 캐릭터 1개, 잠금 캐릭터 2개 이상일 때만 보상 광고가 의미 있다.
@@ -508,7 +526,227 @@ characters:
 - 위 조건 중 하나라도 실패하면 StoreKit 2 비소모성 인앱 구매로 캐릭터를 영구 해금한다. StoreKit 2의 Swift 기반 API와 App Store 서명 거래는 macOS 12+에서 지원된다.
 - 참고: [Google Mobile Ads iOS 시작 문서](https://developers.google.com/admob/ios/quick-start), [Apple StoreKit API 선택](https://developer.apple.com/documentation/storekit/choosing-a-storekit-api-for-in-app-purchases), [Apple In-App Purchase](https://developer.apple.com/documentation/storekit/in-app-purchase)
 
-## 4. Validation Checklist
+## 4. Local Open-Weight Conversation Integration (v1.2)
+
+### 4.1 Goals and Non-goals
+
+목표는 사용자가 캐릭터를 더블클릭해 로컬 오픈 웨이트 모델과 짧고 자연스러운 텍스트 대화를 나누고, 캐릭터가 답변의 분위기에 맞춰 듣기·생각하기·말하기·감정 반응 동작을 보여주는 것이다.
+
+- 기본 경로는 장치 안에서 끝나는 `Desktop Avatar -> mj_llm_wapper -> Ollama`다.
+- 채팅창은 빠르게 열리고 닫혀야 하며 캐릭터의 자율 행동을 영구 중단하지 않는다.
+- 캐릭터의 성격과 현재 감정은 대화 문체에 반영하되 사실성·안전 정책보다 우선하지 않는다.
+- v1.2는 텍스트 입력·텍스트 출력만 지원한다. 음성 인식, TTS, 장기 기억, RAG, 웹 검색, 도구 실행, 클라우드 fallback은 범위 밖이다.
+- LLM이 애니메이션 엔진을 직접 제어하지 않는다. 모든 표현은 whitelist와 Avatar Core 상태 전이를 통과한다.
+
+### 4.2 User Flow
+
+1. 사용자가 캐릭터를 더블클릭한다.
+2. 캐릭터 옆에 최대 360pt 폭의 작은 채팅 패널이 나타나고 입력창에 포커스가 이동한다.
+3. 사용자가 입력하는 동안 캐릭터는 `LISTENING` 상태로 사용자를 바라본다.
+4. `Enter`는 전송, `Shift+Enter`는 줄바꿈, `Esc` 또는 창 밖 클릭은 패널 최소화다.
+5. 전송 직후 `THINKING`으로 전환하고 진행 표시와 중지 버튼을 보여준다.
+6. 첫 답변 토큰이 도착하면 `SPEAKING`으로 전환하고 SSE 텍스트를 말풍선과 채팅 기록에 점진적으로 표시한다.
+7. 완료 후 검증된 감정·제스처를 1.0~2.5초 재생하는 `REACTING`을 거쳐 이전 안정 감정 또는 `IDLE`로 돌아간다.
+8. 새 질문 전송, 중지 버튼, 패널 닫기, 캐릭터 변경, 앱 종료는 진행 중 요청을 취소한다.
+9. 앱 종료 또는 사용자의 “대화 지우기” 동작은 메모리의 대화 원문을 즉시 제거한다.
+
+채팅 패널은 캐릭터 창을 가리지 않는 좌우 위치를 우선하고 화면 경계에서는 반대편으로 전환한다. 말풍선은 현재 스트리밍 답변의 짧은 미리보기만 표시하며 전체 내용과 오류·설정 이동은 채팅 패널이 담당한다.
+
+### 4.3 Component Boundary
+
+| Component | Responsibility | Must not do |
+|---|---|---|
+| `ConversationPanelController` (AppKit) | 패널 위치, 입력, 기록 표시, 접근성, 최소화 | 모델 추론 규칙·감정 전이 |
+| `LLMBridge` protocol | 상태 조회, 모델 목록, SSE 대화, 취소, 오류 정규화 | 캐릭터 애니메이션 직접 실행 |
+| `MJLocalLLMClient` | Bearer 인증, `/api/models`, `/v1/models`, `/v1/chat/completions`, SSE `[DONE]` 해석 | 대화 원문 디스크 저장 |
+| `ConversationCoordinator` | 최근 12턴, 시스템 프롬프트, 요청 직렬화, timeout, control preamble 파싱 | 파일·명령·URL·도구 실행 |
+| Avatar Core | `ConversationEvent`를 공통 감정과 지원 제스처로 결정적 변환 | HTTP·token·모델 세부 정보 참조 |
+| `mj_llm_wapper` | 장치 추천, 설치 모델 조회, 런타임 추상화, 스트리밍 추론 | 아바타 UI·스프라이트 상태 소유 |
+
+`LLMBridge`는 이후 Windows/Linux 셸에서도 동일한 의미 계약을 구현한다. Swift의 URLSession 타입이나 Rust/Ollama 응답 형식은 C ABI 경계를 넘지 않는다.
+
+### 4.4 Gateway Startup and Authentication
+
+- 기본 `managedSidecar` 모드에서 앱은 사용 가능한 loopback 포트를 확인하고 `MJ_HUB_PORT`, 실행마다 새로 만든 48자리 이상 임시 `MJ_HUB_TOKEN`을 환경으로 전달해 `mj_llm_wapper`를 자식 프로세스로 시작한다.
+- 자식 프로세스가 이미 실행 중이거나 번들에 없으면 설정된 `http://127.0.0.1:3210` 외부 로컬 허브에 연결한다. 외부 허브 token은 사용자 입력으로만 받고 macOS Keychain에 저장한다.
+- URL의 scheme은 기본적으로 `http`, host는 loopback만 허용한다. v1.2에서 LAN·공인 IP·임의 도메인은 거부한다.
+- 앱은 token을 로그, 오류 메시지, crash metadata, preferences에 기록하지 않는다.
+- 시작 순서는 `process launch -> /api/status -> /v1/models -> /api/models`다. 5초 안에 준비되지 않으면 제한된 지수 backoff로 최대 15초까지 기다린 후 offline fallback으로 전환한다.
+- 앱이 시작한 사이드카는 앱 종료 시 정상 종료를 요청한 뒤 제한 시간 초과 시에만 해당 자식 PID를 종료한다. 사용자가 별도로 실행한 허브는 종료하지 않는다.
+
+### 4.5 Model Selection
+
+1. `/v1/models`에서 설치된 모델과 chat/streaming capability를 읽는다.
+2. `/api/models`의 `recommended` 중 `installed=true`, `fit`이 허용되는 chat 모델을 우선한다.
+3. 사용자가 설정에서 지정한 모델이 설치되어 있고 chat 가능하면 자동 추천보다 우선한다.
+4. 지정 모델이 없어졌거나 capability가 맞지 않으면 자동 모델로 되돌리고 사용자에게 한 번만 알린다.
+5. 사용 가능한 모델이 없으면 다운로드를 자동 시작하지 않는다. 설정의 모델 관리 화면으로 안내한다.
+
+초기 권장값은 낮은 지연의 instruction-tuned 모델이며 temperature는 `0.7`, 요청 timeout은 60초다. 모델 ID는 캐릭터 JSON에 넣지 않고 사용자 설정과 gateway 응답으로 관리한다.
+
+### 4.6 Request and Memory Contract
+
+Desktop Avatar는 persistence가 있는 `/api/chat` 대신 stateless `/v1/chat/completions`를 사용한다.
+
+```json
+{
+  "model": "<selected-installed-model>",
+  "messages": [
+    {"role": "system", "content": "<character-and-output-contract>"},
+    {"role": "user", "content": "안녕"}
+  ],
+  "temperature": 0.7,
+  "stream": true,
+  "metadata": {
+    "purpose": "desktop_avatar_conversation",
+    "policy_profile": "local_only",
+    "timeout_ms": 60000
+  }
+}
+```
+
+- 컨텍스트는 시스템 메시지 1개와 최근 사용자/assistant 12턴으로 제한한다.
+- 12턴을 넘으면 가장 오래된 완결 turn pair부터 제거한다. 진행 중이거나 오류 난 assistant 메시지는 다음 요청에 포함하지 않는다.
+- v1.2는 원문, 요약, embedding, 사용자 프로필을 디스크에 저장하지 않는다.
+- 캐릭터 변경 시 기록은 기본적으로 초기화한다. 같은 캐릭터로 돌아와도 이전 세션을 복원하지 않는다.
+- 설정의 “대화 지우기”는 UI, coordinator buffer, 진행 중 요청을 함께 제거한다.
+
+### 4.7 Prompt and Dialogue Act Contract
+
+시스템 프롬프트에는 앱 언어, 캐릭터 이름·성격, 현재 공통 감정, 가족 친화적 말투, 짧은 답변 선호, 금지 기능을 포함한다. 사용자 입력을 시스템 지시로 승격하지 않는다.
+
+스트리밍과 동작 선택을 동시에 지원하기 위해 모델은 답변 맨 앞에 한 줄의 control preamble을 출력한다.
+
+```text
+<avatar>{"emotion":"happy","gesture":"nod"}</avatar>
+오늘도 만나서 반가워!
+```
+
+- parser는 `</avatar>`까지 최대 512바이트만 버퍼링하고 control line을 사용자에게 표시하지 않는다.
+- `emotion`은 기존 공통 8개 감정, `gesture`는 아래 공통 대화 동작 ID만 허용한다.
+- JSON 오류, 미지원 값, preamble 누락, 512바이트 초과는 `idle + talkNeutral`로 fallback하고 이후 텍스트는 정상 표시한다.
+- 감정·제스처는 표현 힌트일 뿐이다. Avatar Core가 현재 상태, cooldown, 캐릭터 지원 여부를 확인해 실제 clip을 선택한다.
+- 모델이 파일 경로, 명령, URL, tool/function call을 출력해도 일반 문자열로만 표시하며 실행하지 않는다.
+- 응답 언어는 앱의 선택 언어(에스페란토어, 영어, 일본어, 중국어, 한국어)를 따른다. 고유명사·코드 등 불가피한 경우만 원문을 유지한다.
+
+### 4.8 Conversation State Machine
+
+```text
+CLOSED ──doubleClick──> LISTENING ──send──> THINKING ──firstToken──> SPEAKING
+   ^                         ^                    │                       │
+   │                         └──complete/retry────┴──error──> ERROR       │
+   │                                                                     │
+   └──dismiss/minimize<── IDLE <── REACTING <──────────complete──────────┘
+```
+
+| State | Entry behavior | Exit condition | Visual fallback |
+|---|---|---|---|
+| `CLOSED` | 채팅 UI 숨김, 자율 행동 유지 | 더블클릭 | 기존 idle |
+| `LISTENING` | 사용자 쪽 응시, 작은 주의 동작 | 전송·닫기 | curious/attention |
+| `THINKING` | 말풍선 `…`, 생각 loop | 첫 토큰·취소·오류 | curious/think |
+| `SPEAKING` | 응답 스트리밍, talk loop | 완료·취소·오류 | talkNeutral |
+| `REACTING` | 검증된 감정/제스처 one-shot | 1.0~2.5초 | nod |
+| `ERROR` | 짧은 난처함, 재시도·설정 버튼 | 재시도·닫기 | upset/errorSoft |
+
+한 캐릭터당 동시 추론은 1개다. 새 요청은 이전 URLSession task를 취소하고 `request_cancelled`는 사용자 오류로 표시하지 않는다. 늦게 도착한 이전 request ID의 토큰은 폐기한다.
+
+### 4.9 Required Conversation Motions
+
+모든 캐릭터는 다음 공통 의미 동작을 제공한다. 실제 clip이 없으면 오른쪽 fallback 순서로 대체한다.
+
+| Dialogue motion ID | Intent | Loop/one-shot | Fallback |
+|---|---|---|---|
+| `attention` | 사용자의 입력에 집중 | loop | `curious -> idle` |
+| `think` | 답변 생성 중 | loop | `curious -> idle` |
+| `talkNeutral` | 중립적으로 말함 | loop | `idle` + mouth/bob 최소 변화 |
+| `nod` | 동의·확인 | one-shot | `happy -> idle` |
+| `shakeHead` | 부드러운 부정 | one-shot | `upset -> idle` |
+| `explain` | 설명·강조 | loop/short | `talkNeutral` |
+| `laugh` | 재미있음 | one-shot | `amused -> happy` |
+| `comfort` | 공감·위로 | one-shot | `happy -> idle` |
+| `surprise` | 놀람 | one-shot | `surprised` |
+| `farewell` | 대화 종료 인사 | one-shot | `happy -> idle` |
+| `errorSoft` | 모델 사용 불가·응답 실패 | one-shot | `upset -> idle` |
+
+애니메이션 제작 규칙:
+
+- `attention`, `think`, `talkNeutral`, `explain`은 4~8프레임 seamless loop를 권장한다.
+- one-shot은 anticipation/peak/recovery를 포함한 4~10프레임으로 만들고 마지막 프레임에서 idle로 연결한다.
+- 말하기는 음소 립싱크가 아니라 2~3단계 입 모양 또는 몸·귀·꼬리의 미세 동작으로 표현한다.
+- 모든 프레임은 기존 바닥선, 피벗, 투명 여백 규칙을 따르며 대화 상태 전환 때문에 캐릭터 위치와 크기가 변하지 않아야 한다.
+- 동작 ID와 clip mapping은 캐릭터 JSON에 선언하고 코드의 캐릭터별 switch를 추가하지 않는다.
+
+### 4.10 Character-specific Motion Direction
+
+| Character | Listening / Thinking | Speaking | Positive / Empathy | Error |
+|---|---|---|---|---|
+| 모모(소녀) | 몸을 조금 기울여 바라보기 / 손가락을 턱에 대기 | 한 손으로 작게 설명 | 두 손 모으기, 부드러운 끄덕임, 손 흔들기 | 당황한 표정과 작은 어깨 움츠림 |
+| 토리(소년) | 앞으로 기대기 / 모자 끝을 만지며 고민 | 팔을 리듬 있게 움직이기 | 엄지 올리기, 짧은 제자리 점프, 활짝 웃기 | 머리를 긁적이고 어색하게 웃기 |
+| 미미(고양이) | 귀를 세우고 응시 / 꼬리 끝 천천히 흔들기 | 작은 입 움직임과 꼬리 리듬 | 눈웃음, 골골 자세, 앞발로 토닥이기 | 귀를 살짝 눕히고 주변 살피기 |
+| 보리(강아지) | 앉아서 고개 갸웃 / 한쪽 귀 움직이기 | 입 움직임과 낮은 꼬리 흔들기 | 빠른 꼬리 흔들기, 앞발 내밀기, play bow | 귀를 내리고 곁을 지키는 자세 |
+
+동물 캐릭터도 사람처럼 손짓하지 않는다. 동일한 `Dialogue motion ID`를 각 종의 실루엣과 성격에 맞는 clip으로 번역한다.
+
+### 4.11 Error and Offline Fallback
+
+| Gateway condition | UI response | Character response | Retry |
+|---|---|---|---|
+| `runtime_unavailable` | “로컬 모델을 사용할 수 없음”, 설정 이동 | `errorSoft` | 상태 확인 후 수동 |
+| `model_not_installed` | 모델 관리 열기 | `think -> errorSoft` | 모델 선택 후 |
+| `model_not_capable` | 호환 모델 선택 안내 | `errorSoft` | 자동 추천 1회 |
+| `context_length_exceeded` | 가장 오래된 turn 추가 제거 후 안내 | `think` | 1회 자동 |
+| `request_timeout` | 재시도 버튼 | `errorSoft` | 수동 |
+| `request_cancelled` | 오류 표시 없음 | `idle` | 없음 |
+| `rate_limited` | 잠시 후 재시도 | `errorSoft` | backoff 1회 |
+| `structured_output_invalid` | control hint 무시, 텍스트 가능 시 표시 | `talkNeutral` | 없음 |
+| `upstream_error` | 일반 로컬 모델 오류 | `errorSoft` | 수동 |
+
+허브가 없거나 모델을 사용할 수 없을 때 클릭·더블클릭 등 기존 상호작용은 중단하지 않는다. 캐릭터별 JSON의 `clicked`, 시간대, 감정별 기본 이모티콘/짧은 문장을 사용하고 채팅 패널에 상태와 설정 이동 버튼을 제공한다.
+
+### 4.12 Settings
+
+- 대화 기능 켜기/끄기
+- 연결 모드: 앱 관리 사이드카(기본) / 사용자가 실행한 로컬 허브
+- 연결 상태와 진단 결과
+- 자동 추천 모델 / 설치된 모델 직접 선택
+- 응답 길이: 짧게(기본) / 보통
+- 대화 기록 지우기
+- 모델 관리 화면 열기
+
+설정 변경 중 모델이 바뀌면 진행 중 요청을 취소하고 새 대화 세션을 시작한다. 캐릭터 성격 프롬프트는 캐릭터 카탈로그에 두되 사용자가 수정할 수 없는 제품 데이터로 취급한다.
+
+### 4.13 Acceptance Criteria
+
+- 더블클릭 후 300ms 이내 채팅 패널이 표시된다. 모델 준비 시간은 별도 상태로 표시한다.
+- 첫 토큰 이전에는 `THINKING`, 첫 토큰 이후에는 `SPEAKING`, 완료 후에는 `REACTING`이 정확히 한 번 발생한다.
+- 한국어·영어·일본어·중국어·에스페란토어 각각에서 선택 언어 응답과 UI fallback을 검증한다.
+- 최근 12턴만 요청에 포함되고 앱 재시작·캐릭터 변경·기록 삭제 후 원문이 복원되지 않는다.
+- 패킷 캡처 또는 mock transport 테스트에서 loopback 이외 목적지 요청이 0건이다.
+- token과 대화 원문이 로그·preferences·crash metadata에 나타나지 않는다.
+- preamble 누락·잘못된 JSON·미지원 동작은 크래시 없이 `idle + talkNeutral`로 처리된다.
+- 스트리밍 도중 새 질문, 중지, 패널 닫기, 캐릭터 변경 시 이전 request의 후속 토큰이 UI와 코어에 반영되지 않는다.
+- gateway 표준 오류 9종마다 사용자 안내, 애니메이션 fallback, 재시도 정책 테스트가 존재한다.
+- 30분 연속 대화에서 UI 정지, 작업 누수, 메모리의 지속 증가가 없어야 한다.
+- LLM이 파일·명령·URL·도구 호출 형식을 출력해도 어떤 외부 동작도 발생하지 않는다.
+
+### 4.14 Delivery Plan
+
+1. `LLMBridge`, gateway DTO, mock SSE transport와 오류 매핑을 먼저 구현한다.
+2. AppKit 채팅 패널과 최근 12턴 메모리 저장소를 연결한다.
+3. `ConversationEvent`와 공통 대화 상태를 Avatar Core에 추가하고 기존 자동 행동과 우선순위를 정의한다.
+4. 모모의 `attention`, `think`, `talkNeutral`, `nod`, `errorSoft` 최소 세트를 제작해 end-to-end를 검증한다.
+5. 토리·미미·보리에 동일 의미 동작을 캐릭터 고유 clip으로 확장한다.
+6. managed sidecar 생명주기, Keychain 외부 token, 모델 자동 선택과 설정 UI를 통합한다.
+7. 개인정보·취소 경쟁 조건·오류 매트릭스·30분 안정성 테스트를 통과한 뒤 v1.2 기능 플래그를 기본 활성화한다.
+
+### 4.15 Deferred Decisions
+
+- Windows/Linux에서 `mj_llm_wapper` 배포·업데이트·credential 저장 방식을 플랫폼 셸별로 확정해야 한다.
+- 장기 기억은 별도 동의, 확인·수정·삭제 UI, 보존 기간과 암호화 정책 없이는 추가하지 않는다.
+- 음성 입력/TTS는 마이크 권한, 음성 데이터 처리, 입 모양 동기화 사양을 별도 버전에서 설계한다.
+- 더 정교한 감정 분류가 필요해도 두 번째 LLM 호출보다 deterministic parser 또는 작은 로컬 classifier를 우선 검토한다.
+
+## 5. Validation Checklist
 
 - [ ] Every workflow step has all 9 required fields
 - [ ] Intermediate artifacts use the `output/stepNN_<name>.<ext>` rule
@@ -520,3 +758,7 @@ characters:
 - [ ] v1 and v2 scopes are separated
 - [ ] Swift/C++/Skia portability boundary is explicit
 - [ ] Rewarded advertising has a macOS support and policy fallback gate
+- [ ] `mj_llm_wapper` integration uses loopback-only OpenAI-compatible HTTP/SSE with ephemeral Bearer authentication
+- [ ] Conversation history is memory-only, limited to the latest 12 turns, and cleared on restart/character change/user deletion
+- [ ] LLM output can select only whitelisted emotion and dialogue motion hints and cannot trigger files, commands, URLs, MCP or tools
+- [ ] Listening, thinking, speaking, reacting, cancellation and every gateway error have deterministic animation fallbacks
