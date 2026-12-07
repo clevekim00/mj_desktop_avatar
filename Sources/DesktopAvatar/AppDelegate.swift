@@ -30,6 +30,7 @@ final class SpeechBubbleView: NSView {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var panel: AvatarPanel!
     private var avatarView: AvatarView!
+    private var conversation: ConversationPanel?
     private var speechPanel: AvatarPanel!
     private var speechLabel: NSTextField!
     private var statusItem: NSStatusItem!
@@ -74,6 +75,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         createStatusMenu()
         panel.orderFrontRegardless()
         print("AVATAR_WINDOW_ID=\(panel.windowNumber)")
+        if let prompt = ProcessInfo.processInfo.environment["AVATAR_CHAT_SMOKE_PROMPT"] {
+            openConversation()
+            conversation?.submit(prompt)
+        }
         if ProcessInfo.processInfo.environment["AVATAR_OPEN_SETTINGS"] == "1" {
             DispatchQueue.main.async { [weak self] in self?.openSettings() }
         }
@@ -133,7 +138,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         avatarView.onDragEnded = { [weak self] in self?.savePosition() }
         avatarView.onAutonomousMove = { [weak self] speed in self?.moveAutonomously(speed: speed) }
         avatarView.onMessageChanged = { [weak self] message in self?.showSpeech(message) }
+        avatarView.onConversation = { [weak self] in self?.openConversation() }
         panel.contentView = avatarView
+    }
+
+    private func openConversation() {
+        speechPanel.orderOut(nil)
+        guard let character = CharacterCatalog.shared.character(id: avatarView.characterID) else { return }
+        if conversation == nil { conversation = ConversationPanel(avatar: avatarView, character: character) }
+        conversation?.present(beside: panel)
     }
 
     private func createSpeechPanel() {
@@ -283,6 +296,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func selectCharacter(_ id: String) {
         guard unlockedCharacterIDs.contains(id), let character = CharacterCatalog.shared.character(id: id) else { return }
         selectedCharacterID = id
+        if avatarView.characterID != id {
+            conversation?.close()
+            conversation = nil
+        }
         avatarView.characterID = id
         avatarView.engine.configure(character: character)
         createStatusMenu()

@@ -6,6 +6,8 @@ final class AvatarView: NSView {
     var onDragEnded: (() -> Void)?
     var onAutonomousMove: ((CGFloat) -> Void)?
     var onMessageChanged: ((String?) -> Void)?
+    var onConversation: (() -> Void)?
+    var conversationMotion: ConversationMotion? { didSet { needsDisplay = true } }
     var facingRight = true
     var characterID = CharacterDefinition.girl.id {
         didSet { needsDisplay = true }
@@ -60,7 +62,11 @@ final class AvatarView: NSView {
 
     override func mouseDown(with event: NSEvent) {
         dragOrigin = NSEvent.mouseLocation
-        engine.handle(event.clickCount >= 2 ? .doubleClicked : .clicked)
+        if event.clickCount == 2 {
+            onConversation?()
+        } else {
+            engine.handle(event.clickCount >= 2 ? .doubleClicked : .clicked)
+        }
     }
 
     override func mouseDragged(with event: NSEvent) {
@@ -83,7 +89,25 @@ final class AvatarView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
         guard let context = NSGraphicsContext.current?.cgContext else { return }
-        if SpriteCharacterPainter.draw(characterID: characterID, in: context, bounds: bounds, snapshot: engine.snapshot, facingRight: facingRight) {
+        var snapshot = engine.snapshot
+        context.saveGState()
+        defer { context.restoreGState() }
+        if let conversationMotion {
+            snapshot.action = .standing
+            if let rig = ConversationSpriteRig(characterID: characterID, motion: conversationMotion) {
+                if !facingRight {
+                    context.translateBy(x: bounds.midX * 2, y: 0)
+                    context.scaleBy(x: -1, y: 1)
+                }
+                rig.draw(in: context, bounds: bounds) {
+                    _ = SpriteCharacterPainter.draw(characterID: characterID, in: context, bounds: bounds,
+                        snapshot: snapshot, facingRight: true, animateSwing: false, holdPose: true)
+                }
+                return
+            }
+            conversationMotion.apply(in: context, bounds: bounds, characterID: characterID, facingRight: facingRight)
+        }
+        if SpriteCharacterPainter.draw(characterID: characterID, in: context, bounds: bounds, snapshot: snapshot, facingRight: facingRight, animateSwing: conversationMotion == nil, holdPose: conversationMotion != nil && characterID != CharacterDefinition.girl.id) {
             return
         }
         if characterID == CharacterDefinition.cat.id {
@@ -99,6 +123,10 @@ final class AvatarView: NSView {
         timer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
             guard let self else { return }
             self.engine.handle(.tick(ProcessInfo.processInfo.systemUptime))
+            if self.conversationMotion != nil {
+                self.needsDisplay = true
+                return
+            }
             if self.engine.snapshot.message != self.lastPresentedMessage {
                 self.lastPresentedMessage = self.engine.snapshot.message
                 self.onMessageChanged?(self.lastPresentedMessage)

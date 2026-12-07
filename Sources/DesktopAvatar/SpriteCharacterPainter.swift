@@ -33,10 +33,11 @@ enum SpriteCharacterPainter {
         return values.withUnsafeBytes { Data($0) }
     }()
 
-    static func draw(characterID: String, in cg: CGContext, bounds: CGRect, snapshot: AvatarSnapshot, facingRight: Bool) -> Bool {
+    static func draw(characterID: String, in cg: CGContext, bounds: CGRect, snapshot: AvatarSnapshot, facingRight: Bool, animateSwing: Bool = true, holdPose: Bool = false) -> Bool {
         guard let character = CharacterCatalog.shared.character(id: characterID),
               let sheet = sheet(for: character) else { return false }
-        let index = frameIndex(character: character, snapshot: snapshot)
+        let index = (holdPose ? animation(character: character, action: snapshot.action)?.frames.first : nil)
+            ?? frameIndex(character: character, snapshot: snapshot)
         let column = index % character.gridColumns
         let row = index / character.gridColumns
         let cellWidth = sheet.width / character.gridColumns
@@ -91,7 +92,7 @@ enum SpriteCharacterPainter {
         target.origin.y = max(minimumY, target.origin.y)
 
         cg.saveGState()
-        if characterID == CharacterDefinition.girl.id, snapshot.action != .running {
+        if animateSwing, characterID == CharacterDefinition.girl.id, snapshot.action != .running {
             let angle = CGFloat(sin(ProcessInfo.processInfo.systemUptime * 1.65)) * 0.12
             let pivot = CGPoint(x: target.midX, y: target.maxY)
             cg.translateBy(x: pivot.x, y: pivot.y)

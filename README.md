@@ -19,6 +19,22 @@ swift run DesktopAvatar
 - 설정에서 언어 선택: 에스페란토어, 영어, 일본어, 중국어, 한국어
 - 첫 실행은 시스템 언어를 따르며 미지원 언어는 에스페란토어 사용
 
+## 캐릭터와 로컬 대화
+
+로컬 Ollama에 대화 모델이 설치되어 있어야 합니다. 허브와 아바타를 실행하는 두 터미널에 같은 `MJ_HUB_TOKEN`(32자 이상)을 환경 변수로 설정합니다.
+
+```bash
+# mj_llm_wapper 저장소에서
+MJ_HUB_RUNTIME=ollama OLLAMA_HOST=http://127.0.0.1:11434 cargo run
+
+# mj_desktop_avatar 저장소에서
+AVATAR_CHAT_MODEL=granite4:latest swift run DesktopAvatar
+```
+
+`AVATAR_CHAT_MODEL`에는 설치된 모델 ID를 지정합니다. 생략하면 허브가 반환한 로컬 대화 모델 후보 중 첫 번째를 사용합니다. 포트를 바꿀 때는 양쪽에 같은 `MJ_HUB_PORT`를 지정합니다.
+
+모모, 토리, 미미, 보리 중 현재 캐릭터를 더블클릭하고 메시지를 입력한 뒤 Enter를 누릅니다. 생성 중 정지 버튼을 누르거나 패널을 닫으면 진행 중인 스트림을 취소합니다. 대화 내용은 앱 메모리에 유지되며 캐릭터를 바꾸면 초기화됩니다.
+
 ## 테스트
 
 ```bash
