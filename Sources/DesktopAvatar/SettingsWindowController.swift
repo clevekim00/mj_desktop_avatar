@@ -109,6 +109,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private var currentLanguage: AppLanguage
     private var sizeScale: Double
     private weak var sizeValueLabel: NSTextField?
+    private lazy var localModels = LocalModelSettingsController()
     private let content = NSView(frame: NSRect(x: 0, y: 0, width: 960, height: 380))
 
     init(selectedCharacterID: String, unlockedCharacterIDs: Set<String>, currentLanguage: AppLanguage, sizeScale: Double) {
@@ -131,6 +132,12 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         rebuild()
     }
 
+    @objc func openLocalModels() {
+        guard let window, window.attachedSheet == nil else { return }
+        window.beginSheet(localModels.window!)
+        localModels.refresh()
+    }
+
     required init?(coder: NSCoder) { nil }
 
     func windowWillClose(_ notification: Notification) { onClose?() }
@@ -149,6 +156,9 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         title.font = .systemFont(ofSize: 22, weight: .bold)
         title.frame = NSRect(x: 24, y: 342, width: 300, height: 28)
         content.addSubview(title)
+        let modelsButton = NSButton(title: "Local Model…", target: self, action: #selector(openLocalModels))
+        modelsButton.frame = NSRect(x: 780, y: 337, width: 152, height: 30)
+        content.addSubview(modelsButton)
 
         let note = NSTextField(labelWithString: L10n.text("languageNote"))
         note.font = .systemFont(ofSize: 11)

@@ -272,6 +272,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let number = settingsWindowController?.window?.windowNumber {
             print("SETTINGS_WINDOW_ID=\(number)")
         }
+        if ProcessInfo.processInfo.environment["AVATAR_MODEL_SETTINGS_TEST"] != nil {
+            settingsWindowController?.openLocalModels()
+        }
     }
 
     @objc private func previewEmotion(_ sender: NSMenuItem) {

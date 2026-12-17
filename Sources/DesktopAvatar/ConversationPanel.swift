@@ -203,34 +203,20 @@ final class ConversationPanel: NSWindowController, NSWindowDelegate {
     }
 
     private func stream(messages: [[String: String]], update: (String) -> Void) async throws -> (text: String, motion: ConversationMotion) {
-        let env = ProcessInfo.processInfo.environment
-        guard let token = env["MJ_HUB_TOKEN"], !token.isEmpty else {
-            throw ChatFailure("Set MJ_HUB_TOKEN to the local hub token.")
-        }
-        let port = env["MJ_HUB_PORT"].flatMap(UInt16.init) ?? 3210
-        let base = URL(string: "http://127.0.0.1:\(port)")!
-        let session = URLSession(configuration: .ephemeral, delegate: LocalChatSessionDelegate(), delegateQueue: nil)
+        let hub = try LocalModelHub()
+        let models = try await hub.models()
+        let selected = LocalModelHub.preferredModel
+        guard let model = selected ?? models.first else { throw ChatFailure("No local chat model is installed.") }
+        guard models.contains(model) else { throw ChatFailure("The selected model is unavailable. Choose another in Local Model settings.") }
+        let session = hub.makeSession()
         defer { session.invalidateAndCancel() }
-        func request(_ path: String) -> URLRequest {
-            var request = URLRequest(url: base.appendingPathComponent(path), timeoutInterval: 60)
-            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-            return request
-        }
-        let (data, response) = try await session.data(for: request("v1/models"))
-        try check(response)
-        let models = try JSONDecoder().decode(ModelList.self, from: data).data.map(\.id)
-        let localModels = models.filter { !$0.lowercased().contains("cloud") && !$0.lowercased().contains("embed") }
-        let selected = env["AVATAR_CHAT_MODEL"].flatMap { localModels.contains($0) ? $0 : nil }
-        guard let model = selected ?? localModels.first else { throw ChatFailure("No local chat model is installed.") }
-        var chat = request("v1/chat/completions")
-        chat.httpMethod = "POST"
-        chat.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        chat.httpBody = try JSONSerialization.data(withJSONObject: [
-            "model": model, "messages": messages, "stream": true, "max_tokens": 160,
-            "metadata": ["purpose": "desktop_avatar_conversation", "policy_profile": "local_only", "timeout_ms": 60_000]
-        ])
+        let chat = try hub.chat(model: model, messages: messages, streaming: true)
         let (bytes, reply) = try await session.bytes(for: chat)
-        try check(reply)
+        try LocalModelHub.check(reply)
+        return try await parseReply(bytes, messages: messages, update: update)
+    }
+
+    private func parseReply(_ bytes: URLSession.AsyncBytes, messages: [[String: String]], update: (String) -> Void) async throws -> (text: String, motion: ConversationMotion) {
         var result = ""
         var preamble: String? = ""
         var motion: ConversationMotion?
@@ -282,7 +268,75 @@ final class ConversationPanel: NSWindowController, NSWindowDelegate {
         return .neutral
     }
 
-    private func check(_ response: URLResponse) throws {
+}
+
+struct LocalModelHub {
+    static let modelKey = "avatarLocalChatModel"
+    static var preferredModel: String? {
+        UserDefaults.standard.string(forKey: modelKey) ?? ProcessInfo.processInfo.environment["AVATAR_CHAT_MODEL"]
+    }
+    private let base: URL
+    private let token: String
+
+    init() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let token = env["MJ_HUB_TOKEN"], !token.isEmpty else {
+            throw ChatFailure("Set MJ_HUB_TOKEN to the local hub token.")
+        }
+        self.token = token
+        let port = env["MJ_HUB_PORT"].flatMap(UInt16.init) ?? 3210
+        base = URL(string: "http://127.0.0.1:\(port)")!
+    }
+
+    func makeSession() -> URLSession {
+        URLSession(configuration: .ephemeral, delegate: LocalChatSessionDelegate(), delegateQueue: nil)
+    }
+
+    private func request(_ path: String, timeout: TimeInterval = 60) -> URLRequest {
+        var request = URLRequest(url: base.appendingPathComponent(path), timeoutInterval: timeout)
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        return request
+    }
+
+    func models() async throws -> [String] {
+        let session = makeSession()
+        defer { session.invalidateAndCancel() }
+        let (data, response) = try await session.data(for: request("v1/models", timeout: 5))
+        try Self.check(response)
+        return try JSONDecoder().decode(ModelList.self, from: data).data.map(\.id)
+            .filter { !$0.lowercased().contains("cloud") && !$0.lowercased().contains("embed") }
+    }
+
+    func chat(model: String, messages: [[String: String]], streaming: Bool) throws -> URLRequest {
+        var chat = request("v1/chat/completions")
+        chat.httpMethod = "POST"
+        chat.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        chat.httpBody = try JSONSerialization.data(withJSONObject: [
+            "model": model, "messages": messages, "stream": streaming, "max_tokens": 160,
+            "metadata": ["purpose": "desktop_avatar_conversation", "policy_profile": "local_only", "timeout_ms": 60_000]
+        ])
+        return chat
+    }
+
+    func test(model: String, prompt: String) async throws -> String {
+        struct Reply: Decodable {
+            struct Choice: Decodable { let message: Message }
+            struct Message: Decodable { let content: String }
+            let choices: [Choice]
+        }
+        let session = makeSession()
+        defer { session.invalidateAndCancel() }
+        let (data, response) = try await session.data(for: chat(
+            model: model, messages: [["role": "user", "content": prompt]], streaming: false))
+        try Self.check(response)
+        guard let result = try JSONDecoder().decode(Reply.self, from: data).choices.first?.message.content,
+              !result.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw ChatFailure("The local model returned an empty reply.")
+        }
+        return result
+    }
+
+    static func check(_ response: URLResponse) throws {
         guard let response = response as? HTTPURLResponse, response.statusCode == 200 else {
             throw ChatFailure("Local hub HTTP error (\((response as? HTTPURLResponse)?.statusCode ?? 0)).")
         }

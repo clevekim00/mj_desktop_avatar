@@ -35,6 +35,8 @@ AVATAR_CHAT_MODEL=granite4:latest swift run DesktopAvatar
 
 모모, 토리, 미미, 보리 중 현재 캐릭터를 더블클릭하고 메시지를 입력한 뒤 Enter를 누릅니다. 생성 중 정지 버튼을 누르거나 패널을 닫으면 진행 중인 스트림을 취소합니다. 대화 내용은 앱 메모리에 유지되며 캐릭터를 바꾸면 초기화됩니다.
 
+설정의 **Local Model…**에서 허브 연결을 확인하고 설치된 모델을 선택할 수 있습니다. 선택은 저장되며 다음 대화에 적용됩니다. 테스트 문장을 입력하고 **Send test**를 누르면 같은 모델의 응답이 설정 창에 표시됩니다.
+
 ## 캐릭터 카드
 
 캐릭터 카드 설정은 `Sources/DesktopAvatar/Resources/characters.json`의 `conversationCard`에서 조정합니다.
