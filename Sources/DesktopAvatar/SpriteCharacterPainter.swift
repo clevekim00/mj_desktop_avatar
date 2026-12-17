@@ -3,6 +3,42 @@ import CoreImage
 import ImageIO
 
 enum SpriteCharacterPainter {
+    private static let reactionFrames = [
+        "cat01-curious": loadReactionFrames("cat01-curious"),
+        "boy01-happy": loadReactionFrames("boy01-happy"),
+        "dog01-happy": loadReactionFrames("dog01-happy")
+    ]
+
+    private static func loadReactionFrames(_ name: String) -> [CGImage] {
+        guard let url = Bundle.module.url(forResource: name, withExtension: "png", subdirectory: "Resources"),
+              let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let sheet = CGImageSourceCreateImageAtIndex(source, 0, nil),
+              sheet.width % 4 == 0, sheet.height % 2 == 0 else { return [] }
+        let width = sheet.width / 4
+        let height = sheet.height / 2
+        return (0..<8).compactMap { index in
+            sheet.cropping(to: CGRect(x: index % 4 * width, y: index / 4 * height, width: width, height: height))
+        }
+    }
+
+    static func drawReaction(characterID: String, motion: ConversationMotion, in context: CGContext, bounds: CGRect, facingRight: Bool, elapsed: TimeInterval) -> Bool {
+        guard let frames = reactionFrames["\(characterID)-\(motion.rawValue)"], frames.count == 8 else { return false }
+        let sequence = characterID == "dog01" ? [0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3] : [0, 1, 2, 3, 4, 4, 4, 5, 6, 7]
+        let index = sequence[min(Int(max(0, elapsed) * 9), sequence.count - 1)]
+        let frame = frames[index]
+        let scale = min(bounds.width * 0.96 / CGFloat(frame.width), bounds.height * 0.94 / CGFloat(frame.height))
+        let width = CGFloat(frame.width) * scale
+        let height = CGFloat(frame.height) * scale
+        context.saveGState()
+        defer { context.restoreGState() }
+        if !facingRight {
+            context.translateBy(x: bounds.midX * 2, y: 0)
+            context.scaleBy(x: -1, y: 1)
+        }
+        context.interpolationQuality = .high
+        context.draw(frame, in: CGRect(x: bounds.midX - width / 2, y: bounds.minY + bounds.height * 0.025, width: width, height: height))
+        return true
+    }
     private static var sheets: [String: CGImage] = [:]
     private static var cleanedFrames: [String: CGImage] = [:]
     private static var frameContentBounds: [String: CGRect] = [:]

@@ -167,8 +167,8 @@ final class ConversationPanel: NSWindowController, NSWindowDelegate {
                 history = Array((history + [user, ["role": "assistant", "content": answer.text]]).suffix(24))
                 setMotion(answer.motion, "")
                 if smoke, let avatar, let folder = ProcessInfo.processInfo.environment["AVATAR_CAPTURE_DIR"] {
-                    for frame in 0..<10 {
-                        DispatchQueue.main.asyncAfter(deadline: .now() + Double(frame) * 0.085) {
+                    for frame in 0..<12 {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + (Double(frame) + 0.25) / 9) {
                             guard let bitmap = avatar.bitmapImageRepForCachingDisplay(in: avatar.bounds) else { return }
                             avatar.cacheDisplay(in: avatar.bounds, to: bitmap)
                             let url = URL(fileURLWithPath: folder).appendingPathComponent("\(self.character.id)-\(answer.motion.rawValue)-\(frame).png")
@@ -236,7 +236,9 @@ final class ConversationPanel: NSWindowController, NSWindowDelegate {
                 guard !result.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                     throw ChatFailure("The local model returned an empty reply.")
                 }
-                return (result, motion ?? Self.inferredMotion(from: result, prompt: messages.last?["content"] ?? ""))
+                let resolved = motion ?? Self.inferredMotion(from: result, prompt: messages.last?["content"] ?? "")
+                if smoke { print("AVATAR_CHAT_EMOTION_SOURCE=\(motion == nil ? "inferred" : "tag")"); fflush(stdout) }
+                return (result, resolved)
             }
             let chunk = try JSONDecoder().decode(ChatChunk.self, from: Data(payload.utf8))
             if let error = chunk.error { throw ChatFailure(error.message) }

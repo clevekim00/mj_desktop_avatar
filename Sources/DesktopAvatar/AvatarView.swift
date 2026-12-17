@@ -7,7 +7,13 @@ final class AvatarView: NSView {
     var onAutonomousMove: ((CGFloat) -> Void)?
     var onMessageChanged: ((String?) -> Void)?
     var onConversation: (() -> Void)?
-    var conversationMotion: ConversationMotion? { didSet { needsDisplay = true } }
+    var conversationMotion: ConversationMotion? {
+        didSet {
+            conversationMotionStarted = ProcessInfo.processInfo.systemUptime
+            needsDisplay = true
+        }
+    }
+    private var conversationMotionStarted: TimeInterval = 0
     var facingRight = true
     var characterID = CharacterDefinition.girl.id {
         didSet { needsDisplay = true }
@@ -94,6 +100,11 @@ final class AvatarView: NSView {
         defer { context.restoreGState() }
         if let conversationMotion {
             snapshot.action = .standing
+            if SpriteCharacterPainter.drawReaction(characterID: characterID, motion: conversationMotion,
+                   in: context, bounds: bounds, facingRight: facingRight,
+                   elapsed: ProcessInfo.processInfo.systemUptime - conversationMotionStarted) {
+                return
+            }
             if let rig = ConversationSpriteRig(characterID: characterID, motion: conversationMotion) {
                 if !facingRight {
                     context.translateBy(x: bounds.midX * 2, y: 0)
