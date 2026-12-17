@@ -102,6 +102,12 @@ final class ConversationPanel: NSWindowController, NSWindowDelegate {
 
     func present(beside anchor: NSWindow) {
         guard let window else { return }
+        if displayed.isEmpty, let greeting = character.conversationCard?.openingLine(language: L10n.language.rawValue) {
+            displayed = "\(character.displayName): \(greeting)"
+            transcript.string = displayed
+            history = [["role": "assistant", "content": greeting]]
+            if smoke { print("AVATAR_CHAT_GREETING=\(greeting)"); fflush(stdout) }
+        }
         if let screen = anchor.screen ?? NSScreen.main {
             let area = screen.visibleFrame
             let size = window.frame.size
@@ -119,6 +125,7 @@ final class ConversationPanel: NSWindowController, NSWindowDelegate {
         task?.cancel()
         task = nil
         avatar?.conversationMotion = nil
+        avatar?.conversationClip = nil
     }
 
     @objc private func send() {
@@ -145,13 +152,10 @@ final class ConversationPanel: NSWindowController, NSWindowDelegate {
             guard let self else { return }
             do {
                 let language = L10n.language.rawValue
-                let persona = switch character.id {
-                case CharacterDefinition.boy.id: "an energetic and playful boy"
-                case CharacterDefinition.cat.id: "a curious kitten with a calm, mischievous voice"
-                case CharacterDefinition.dog.id: "a friendly and enthusiastic puppy"
-                default: "a cheerful desktop companion"
-                }
-                let system = "You are \(character.displayName), \(persona). Answer briefly in the app language (\(language)). Start with one line containing exactly happy, curious, or neutral, then give your reply on the next line."
+                let card = character.conversationCard
+                let persona = card?.persona ?? "a cheerful desktop companion"
+                let style = card?.speakingStyle ?? "Use short, friendly sentences."
+                let system = "You are \(character.displayName), \(persona). Speaking style: \(style) Answer briefly in the app language (\(language)). Start with one line containing exactly happy, curious, or neutral, then give your reply on the next line."
                 let user = ["role": "user", "content": prompt]
                 var started = false
                 let answer = try await stream(messages: [["role": "system", "content": system]] + history + [user]) { reply in
@@ -191,6 +195,8 @@ final class ConversationPanel: NSWindowController, NSWindowDelegate {
     }
 
     private func setMotion(_ motion: ConversationMotion, _ label: String) {
+        avatar?.conversationClip = character.conversationCard?.reactions[motion.rawValue]
+        if smoke, let clip = avatar?.conversationClip { print("AVATAR_CHAT_CLIP=\(clip)") }
         avatar?.conversationMotion = motion
         status.stringValue = label
         if smoke { print("AVATAR_CHAT_STATE=\(motion.rawValue) character=\(character.id) \(label)"); fflush(stdout) }

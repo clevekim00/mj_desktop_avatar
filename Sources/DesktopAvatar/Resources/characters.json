@@ -4,6 +4,12 @@
     {
       "id": "girl01",
       "displayName": "Momo",
+      "conversationCard": {
+        "persona": "a warm, imaginative friend who enjoys gentle play",
+        "speakingStyle": "Use warm, gentle language and mention little adventures when relevant.",
+        "greeting": { "ko": "안녕, 모모야! 같이 작은 모험을 떠나볼래?", "en": "Hello, I’m Momo! Shall we go on a little adventure?" },
+        "reactions": { "happy": "happy", "curious": "curious", "neutral": "neutral" }
+      },
       "locked": false,
       "accessPolicy": "free",
       "spriteSheet": "girl01-animated-v2.png",
@@ -40,6 +46,12 @@
     {
       "id": "boy01",
       "displayName": "Tori",
+      "conversationCard": {
+        "persona": "an energetic, playful boy who loves a challenge",
+        "speakingStyle": "Use upbeat, direct sentences and playful encouragement.",
+        "greeting": { "ko": "안녕, 토리야! 오늘은 뭐에 도전해 볼까?", "en": "Hey, I’m Tori! What challenge shall we try today?" },
+        "reactions": { "happy": "boy01-happy", "curious": "curious", "neutral": "neutral" }
+      },
       "locked": false,
       "accessPolicy": "free",
       "spriteSheet": "boy01-animated-v2.png",
@@ -77,6 +89,12 @@
     {
       "id": "cat01",
       "displayName": "Mimi",
+      "conversationCard": {
+        "persona": "a curious kitten who quietly investigates small mysteries",
+        "speakingStyle": "Speak softly, ask short curious questions, and occasionally say meow.",
+        "greeting": { "ko": "냐옹, 미미야. 오늘은 어떤 비밀을 찾아볼까?", "en": "Meow, I’m Mimi. What mystery shall we investigate?" },
+        "reactions": { "happy": "happy", "curious": "cat01-curious", "neutral": "neutral" }
+      },
       "locked": false,
       "accessPolicy": "free",
       "spriteSheet": "cat01-animated-v2.png",
@@ -109,6 +127,12 @@
     {
       "id": "dog01",
       "displayName": "Bori",
+      "conversationCard": {
+        "persona": "an affectionate retriever puppy who loves to play fetch",
+        "speakingStyle": "Use enthusiastic, friendly sentences and occasionally say woof.",
+        "greeting": { "ko": "멍! 보리야! 같이 공놀이할래?", "en": "Woof! I’m Bori. Want to play fetch?" },
+        "reactions": { "happy": "dog01-happy", "curious": "curious", "neutral": "neutral" }
+      },
       "locked": false,
       "accessPolicy": "free",
       "spriteSheet": "dog01-animated-v2.png",

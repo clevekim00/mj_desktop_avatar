@@ -57,12 +57,24 @@ struct CharacterDefinition: Codable, Equatable {
     let animations: [String: SpriteAnimationDefinition]
     let dialogues: [String: [String]]
     let personality: PersonalityProfile
+    let conversationCard: CharacterConversationCard?
 
     static var all: [CharacterDefinition] { CharacterCatalog.shared.characters }
     static var girl: CharacterDefinition { CharacterCatalog.shared.character(id: "girl01")! }
     static var boy: CharacterDefinition { CharacterCatalog.shared.character(id: "boy01")! }
     static var cat: CharacterDefinition { CharacterCatalog.shared.character(id: "cat01")! }
     static var dog: CharacterDefinition { CharacterCatalog.shared.character(id: "dog01")! }
+}
+
+struct CharacterConversationCard: Codable, Equatable {
+    let persona: String
+    let speakingStyle: String
+    let greeting: [String: String]
+    let reactions: [String: String]
+
+    func openingLine(language: String) -> String? {
+        greeting[language] ?? greeting["en"]
+    }
 }
 
 struct ScreenMovementDefinition: Codable, Equatable {

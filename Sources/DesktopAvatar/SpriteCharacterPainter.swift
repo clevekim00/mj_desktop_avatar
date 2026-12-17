@@ -21,9 +21,9 @@ enum SpriteCharacterPainter {
         }
     }
 
-    static func drawReaction(characterID: String, motion: ConversationMotion, in context: CGContext, bounds: CGRect, facingRight: Bool, elapsed: TimeInterval) -> Bool {
-        guard let frames = reactionFrames["\(characterID)-\(motion.rawValue)"], frames.count == 8 else { return false }
-        let sequence = characterID == "dog01" ? [0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3] : [0, 1, 2, 3, 4, 4, 4, 5, 6, 7]
+    static func drawReaction(clip: String, in context: CGContext, bounds: CGRect, facingRight: Bool, elapsed: TimeInterval) -> Bool {
+        guard let frames = reactionFrames[clip], frames.count == 8 else { return false }
+        let sequence = clip == "dog01-happy" ? [0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3] : [0, 1, 2, 3, 4, 4, 4, 5, 6, 7]
         let index = sequence[min(Int(max(0, elapsed) * 9), sequence.count - 1)]
         let frame = frames[index]
         let scale = min(bounds.width * 0.96 / CGFloat(frame.width), bounds.height * 0.94 / CGFloat(frame.height))

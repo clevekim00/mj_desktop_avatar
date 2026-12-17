@@ -14,6 +14,7 @@ final class AvatarView: NSView {
         }
     }
     private var conversationMotionStarted: TimeInterval = 0
+    var conversationClip: String?
     var facingRight = true
     var characterID = CharacterDefinition.girl.id {
         didSet { needsDisplay = true }
@@ -100,12 +101,14 @@ final class AvatarView: NSView {
         defer { context.restoreGState() }
         if let conversationMotion {
             snapshot.action = .standing
-            if SpriteCharacterPainter.drawReaction(characterID: characterID, motion: conversationMotion,
+            let clip = conversationClip ?? "\(characterID)-\(conversationMotion.rawValue)"
+            if SpriteCharacterPainter.drawReaction(clip: clip,
                    in: context, bounds: bounds, facingRight: facingRight,
                    elapsed: ProcessInfo.processInfo.systemUptime - conversationMotionStarted) {
                 return
             }
-            if let rig = ConversationSpriteRig(characterID: characterID, motion: conversationMotion) {
+            let mappedMotion = ConversationMotion(rawValue: clip) ?? conversationMotion
+            if conversationClip == nil, let rig = ConversationSpriteRig(characterID: characterID, motion: mappedMotion) {
                 if !facingRight {
                     context.translateBy(x: bounds.midX * 2, y: 0)
                     context.scaleBy(x: -1, y: 1)
@@ -116,7 +119,7 @@ final class AvatarView: NSView {
                 }
                 return
             }
-            conversationMotion.apply(in: context, bounds: bounds, characterID: characterID, facingRight: facingRight)
+            mappedMotion.apply(in: context, bounds: bounds, characterID: characterID, facingRight: facingRight)
         }
         if SpriteCharacterPainter.draw(characterID: characterID, in: context, bounds: bounds, snapshot: snapshot, facingRight: facingRight, animateSwing: conversationMotion == nil, holdPose: conversationMotion != nil && characterID != CharacterDefinition.girl.id) {
             return

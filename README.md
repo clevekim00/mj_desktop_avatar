@@ -35,6 +35,14 @@ AVATAR_CHAT_MODEL=granite4:latest swift run DesktopAvatar
 
 모모, 토리, 미미, 보리 중 현재 캐릭터를 더블클릭하고 메시지를 입력한 뒤 Enter를 누릅니다. 생성 중 정지 버튼을 누르거나 패널을 닫으면 진행 중인 스트림을 취소합니다. 대화 내용은 앱 메모리에 유지되며 캐릭터를 바꾸면 초기화됩니다.
 
+## 캐릭터 카드
+
+캐릭터 카드 설정은 `Sources/DesktopAvatar/Resources/characters.json`의 `conversationCard`에서 조정합니다.
+
+- `persona`와 `speakingStyle`은 로컬 모델의 대화 프롬프트에 반영됩니다.
+- `greeting`은 언어 코드별 첫인사입니다. 해당 언어의 문장이 없으면 `en`을 사용합니다.
+- `reactions`는 `happy`, `curious`, `neutral` 같은 대화 상태를 기본 동작 ID 또는 전신 스프라이트 클립 ID에 연결합니다. 등록된 전신 클립은 `boy01-happy`, `cat01-curious`, `dog01-happy`입니다.
+
 ## 테스트
 
 ```bash
