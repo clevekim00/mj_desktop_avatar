@@ -77,6 +77,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         print("AVATAR_WINDOW_ID=\(panel.windowNumber)")
         if let prompt = ProcessInfo.processInfo.environment["AVATAR_CHAT_SMOKE_PROMPT"] {
             openConversation()
+            if let mode = ProcessInfo.processInfo.environment["AVATAR_RACE_TEST"] {
+                conversation?.onFirstReplyChunk = { [weak self] in
+                    guard let self else { return }
+                    print("AVATAR_RACE_INTERRUPT=\(mode)")
+                    if mode == "switch" {
+                        selectCharacter(CharacterDefinition.girl.id)
+                        openConversation()
+                    }
+                    conversation?.submit("Give a short greeting. Reply in one sentence.")
+                }
+            }
             conversation?.submit(prompt)
         }
         if ProcessInfo.processInfo.environment["AVATAR_OPEN_SETTINGS"] == "1" {

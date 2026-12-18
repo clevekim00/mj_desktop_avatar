@@ -58,9 +58,11 @@ final class ConversationPanel: NSWindowController, NSWindowDelegate {
     private let transcript = NSTextView()
     private let status = NSTextField(labelWithString: "")
     private var task: Task<Void, Never>?
+    private var activeRequestID: UUID?
     private var history: [[String: String]] = []
     private var displayed = ""
     private let smoke = ProcessInfo.processInfo.environment["AVATAR_CHAT_SMOKE_PROMPT"] != nil
+    var onFirstReplyChunk: (() -> Void)?
 
     init(avatar: AvatarView, character: CharacterDefinition) {
         self.avatar = avatar
@@ -122,10 +124,20 @@ final class ConversationPanel: NSWindowController, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
-        task?.cancel()
-        task = nil
+        invalidateRequest()
+        transcript.string = displayed
         avatar?.conversationMotion = nil
         avatar?.conversationClip = nil
+    }
+
+    private func invalidateRequest() {
+        activeRequestID = nil
+        task?.cancel()
+        task = nil
+    }
+
+    private func ownsRequest(_ id: UUID) -> Bool {
+        activeRequestID == id && avatar?.characterID == character.id
     }
 
     @objc private func send() {
@@ -136,20 +148,20 @@ final class ConversationPanel: NSWindowController, NSWindowDelegate {
     }
 
     @objc private func cancel() {
-        task?.cancel()
-        task = nil
-        displayed = transcript.string
+        invalidateRequest()
+        transcript.string = displayed
         setMotion(.listening, "")
     }
 
     func submit(_ prompt: String) {
         cancel()
-        displayed += "\n\n› \(prompt)\n\(character.displayName): "
-        let prefix = displayed
+        let requestID = UUID()
+        activeRequestID = requestID
+        let prefix = displayed + "\n\n› \(prompt)\n\(character.displayName): "
         transcript.string = prefix
         setMotion(.thinking, "…")
         task = Task { [weak self] in
-            guard let self else { return }
+            guard let self, ownsRequest(requestID) else { return }
             do {
                 let language = L10n.language.rawValue
                 let card = character.conversationCard
@@ -159,20 +171,27 @@ final class ConversationPanel: NSWindowController, NSWindowDelegate {
                 let user = ["role": "user", "content": prompt]
                 var started = false
                 let answer = try await stream(messages: [["role": "system", "content": system]] + history + [user]) { reply in
+                    guard self.ownsRequest(requestID) else { return }
                     if !started {
                         started = true
                         self.setMotion(.speaking, "…")
                     }
                     self.transcript.string = prefix + reply
                     self.transcript.scrollToEndOfDocument(nil)
+                    if let callback = self.onFirstReplyChunk {
+                        self.onFirstReplyChunk = nil
+                        callback()
+                    }
                 }
                 try Task.checkCancellation()
+                guard ownsRequest(requestID) else { return }
                 displayed = prefix + answer.text
                 history = Array((history + [user, ["role": "assistant", "content": answer.text]]).suffix(24))
                 setMotion(answer.motion, "")
                 if smoke, let avatar, let folder = ProcessInfo.processInfo.environment["AVATAR_CAPTURE_DIR"] {
                     for frame in 0..<12 {
                         DispatchQueue.main.asyncAfter(deadline: .now() + (Double(frame) + 0.25) / 9) {
+                            guard self.ownsRequest(requestID) else { return }
                             guard let bitmap = avatar.bitmapImageRepForCachingDisplay(in: avatar.bounds) else { return }
                             avatar.cacheDisplay(in: avatar.bounds, to: bitmap)
                             let url = URL(fileURLWithPath: folder).appendingPathComponent("\(self.character.id)-\(answer.motion.rawValue)-\(frame).png")
@@ -182,13 +201,16 @@ final class ConversationPanel: NSWindowController, NSWindowDelegate {
                 }
                 if smoke { print("AVATAR_CHAT_REPLY=\(answer.text)"); fflush(stdout) }
                 try await Task.sleep(for: .seconds(1.4))
+                guard ownsRequest(requestID) else { return }
                 setMotion(.listening, "")
+                activeRequestID = nil
                 task = nil
             } catch {
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, ownsRequest(requestID) else { return }
                 displayed = transcript.string + "\n🌷"
                 transcript.string = displayed
                 setMotion(.error, error.localizedDescription)
+                activeRequestID = nil
                 task = nil
             }
         }
